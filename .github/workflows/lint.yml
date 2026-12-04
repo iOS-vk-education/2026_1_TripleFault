@@ -1,0 +1,31 @@
+name: Lint
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install linters
+        run: brew install swiftformat swiftlint
+
+      - name: Run SwiftFormat
+        run: swiftformat . --lint
+
+      - name: Run SwiftLint
+        run: swiftlint lint --strict --reporter github-actions-logging
