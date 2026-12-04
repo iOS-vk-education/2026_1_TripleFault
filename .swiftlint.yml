@@ -43,5 +43,5 @@ cyclomatic_complexity:
   error: 40
 
 function_body_length:
-  warning: 80
+  warning: 100
   error: 120

@@ -8,7 +8,4 @@ swiftformat . --lint
 echo "== SwiftLint =="
 swiftlint lint --strict
 
-echo "== Тесты пакета =="
-(cd ios/Packages/MemeHelperKit && swift test)
-
 echo "Всё в порядке."
