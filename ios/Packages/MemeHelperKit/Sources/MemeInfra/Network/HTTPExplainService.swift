@@ -41,12 +41,38 @@ public struct HTTPExplainService: ExplainService {
                 throw ExplainError.interrupted
             }
             catch {
-                continuation.finish(throwing: error)
+                if Task.isCancelled {
+                    continuation.finish()
+                } else {
+                    continuation.finish(throwing: Self.map(error))
+                }
             }
         }
         
         continuation.onTermination = { _ in task.cancel() }
         
         return stream
+    }
+    
+    private static func map(_ error: Error) -> ExplainError {
+        if let explainError = error as? ExplainError { return explainError }
+        
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff,
+                 .cannotFindHost, .dnsLookupFailed:
+                return .noNetwork
+            case .timedOut:
+                return .timeout
+            case .networkConnectionLost:
+                return .interrupted
+            default:
+                return .serverBusy
+            }
+        }
+        
+        if error is WireDecodeError { return .interrupted }
+        
+        return .serverBusy
     }
 }
