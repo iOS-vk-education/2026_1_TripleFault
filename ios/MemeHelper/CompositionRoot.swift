@@ -25,7 +25,7 @@ final class CompositionRoot {
             detectors: [RegexSensitiveDetector()] // TODO: добавить детектор имён (NLTagger)
         )
         let imaging: any ImageProcessing = FakeImageProcessing() // TODO: VisionImageProcessing(config: config)
-        let service: any ExplainService = HTTPExplainService(baseURL: URL(string: "http://localhost:8080")!)
+        let service: any ExplainService = HTTPExplainService(baseURL: AppConfig.serverURL)
 
         let explainPhrase = ExplainPhraseUseCase(
             knowledge: knowledge, history: historyRepository, service: service,

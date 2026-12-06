@@ -28,7 +28,7 @@ public struct HTTPExplainService: ExplainService {
                 session: URLSession? = nil,
                 timeouts: Timeouts = Timeouts(),
                 encoder: WireRequestEncoder = WireRequestEncoder()) {
-        self.endpoint = baseURL.appendingPathComponent("v1/explain")
+        self.endpoint = baseURL.appending(path: APIEndpoint.explain.path)
         self.session = session ?? Self.makeSession()
         self.timeouts = timeouts
         self.encoder = encoder
@@ -62,6 +62,18 @@ public struct HTTPExplainService: ExplainService {
         continuation.onTermination = { _ in task.cancel() }
         
         return stream
+    }
+}
+
+private extension HTTPExplainService {
+    private enum APIEndpoint {
+        case explain
+
+        var path: String {
+            switch self {
+            case .explain: "v1/explain"
+            }
+        }
     }
     
     private func run(_ request: ExplainRequest, continuation: AsyncThrowingStream<ExplainEvent, any Error>.Continuation) async throws {
