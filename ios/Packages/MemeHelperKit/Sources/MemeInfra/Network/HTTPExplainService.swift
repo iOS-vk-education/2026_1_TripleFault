@@ -19,15 +19,26 @@ public struct HTTPExplainService: ExplainService {
                 urlRequest.setValue("text/event-stream", forHTTPHeaderField: "Accept")
                 urlRequest.httpBody = try WireRequestEncoder().body(for: request)
                 
-                let (data, _) = try await URLSession.shared.data(for: urlRequest)
+                let (bytes, response) = try await URLSession.shared.bytes(for: urlRequest)
                 
-                let text = String(decoding: data, as: UTF8.self)
-                for line in text.split(separator: "\n") {
-                    if case let .event(event) = try WireEventDecoder().decode(line: String(line)) {
-                        continuation.yield(event)
+                guard let http = response as? HTTPURLResponse else { throw ExplainError.serverBusy }
+                if let error = HTTPStatusMapper.error(forStatus: http.statusCode) { throw error }
+                
+                for try await line in bytes.lines {
+                    switch try WireEventDecoder().decode(line: line) {
+                    case .event(let explainEvent):
+                        continuation.yield(explainEvent)
+                        if case .done = explainEvent {
+                            continuation.finish()
+                            return
+                        }
+                    case .failure(let explainError):
+                        throw explainError
+                    case .ignored:
+                        continue
                     }
                 }
-                continuation.finish()
+                throw ExplainError.interrupted
             }
             catch {
                 continuation.finish(throwing: error)
