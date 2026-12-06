@@ -29,21 +29,21 @@ private extension WireRequestEncoder {
         let regenerate: Bool?
 
         init(request: ExplainRequest, appVersion: String) {
-            self.installID = request.installID
-            self.requestID = request.requestID
-            self.language = request.language.code
+            installID = request.installID
+            requestID = request.requestID
+            language = request.language.code
             self.appVersion = appVersion
-            self.mode = request.mode.wireValue
-            self.context = request.context
-            self.regenerate = request.regenerate ? true : nil
+            mode = request.mode.wireValue
+            context = request.context
+            regenerate = request.regenerate ? true : nil
 
             switch request.payload {
             case let .phrase(text), let .textOnly(text):
                 self.text = text
-                self.image = nil
+                image = nil
             case let .imageAndText(jpeg, text):
                 self.text = text
-                self.image = jpeg.base64EncodedString()
+                image = jpeg.base64EncodedString()
             }
         }
     }
@@ -75,11 +75,11 @@ public struct WireEventDecoder: Sendable {
 
     public func decode(line: String) throws -> WireItem {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
-        
+
         if trimmed.isEmpty || trimmed.hasPrefix(":") {
             return .ignored
         }
-        
+
         guard trimmed.hasPrefix("data:") else { return .ignored }
 
         let payload = trimmed.dropFirst("data:".count).trimmingCharacters(in: .whitespaces)
@@ -110,7 +110,7 @@ private extension WireEventDecoder {
             }
         }
     }
-    
+
     enum WireCardSection: String {
         case meaning
         case joke
@@ -153,15 +153,15 @@ private extension WireEventDecoder {
         let code: String?
     }
 
+    private enum EnvelopeCodingKeys: String, CodingKey {
+        case type
+    }
+
     struct WireEnvelope: Decodable {
         let item: WireItem
 
-        private enum CodingKeys: String, CodingKey {
-            case type
-        }
-
         init(from decoder: Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
+            let container = try decoder.container(keyedBy: EnvelopeCodingKeys.self)
             let rawType = try container.decode(String.self, forKey: .type)
 
             guard let type = EventType(rawValue: rawType) else {
