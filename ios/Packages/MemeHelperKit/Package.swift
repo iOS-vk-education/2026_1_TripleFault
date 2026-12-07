@@ -22,5 +22,11 @@ let package = Package(
             dependencies: ["MemeCore"],
             resources: [.process("Resources")]
         ),
+        
+            .testTarget(
+                name: "MemeInfraTests",
+                dependencies: ["MemeInfra", "MemeCore"],
+                resources: [.process("Resources")]
+        )
     ]
 )

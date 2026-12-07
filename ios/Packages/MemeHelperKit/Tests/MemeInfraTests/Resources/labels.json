@@ -1,0 +1,73 @@
+[
+    {
+        "file:": "01-chat-phone_email.png",
+        "kind": "chat",
+        "sensitive": [
+            {"kind": "phone", "text": "+1 (357) 999-43-12"},
+            {"kind": "email", "text": "d.collins@gmail.com"}
+        ],
+        "expectedMode": "textOnly"
+    },
+    {
+        "file:": "02-chat-link_nickname.png",
+        "kind": "chat",
+        "sensitive": [
+            {"kind": "link", "text": "https://drive.google.com/BHDvgsKSysnGSj"},
+            {"kind": "nickname", "text": "stunning_alligator"}
+        ],
+        "expectedMode": "textOnly"
+    },
+    {
+        "file:": "03-chat-phone_link.png",
+        "kind": "chat",
+        "sensitive": [
+            {"kind": "phone", "text": "+1 554-239-04-52"},
+            {"kind": "link", "text": "https://cross-bowling.com"}
+        ],
+        "expectedMode": "textOnly"
+    },
+    {
+        "file:": "04-chat-link_nickname.png",
+        "kind": "chat",
+        "sensitive": [
+            {"kind": "link", "text": "https://tenor.com/gsTsndKxis"},
+            {"kind": "nickname", "text": "alluring_papaya_8531"}
+        ],
+        "expectedMode": "textOnly"
+    },
+    {
+        "file:": "05-chat-link_email.png",
+        "kind": "chat",
+        "sensitive": [
+            {"kind": "link", "text": "https://mr-beast.com/participation-form"},
+            {"kind": "email", "text": "olly_watkins@yahoo.com"},
+            {"kind": "nickname", "text": "mr_beast_real"}
+        ],
+        "expectedMode": "textOnly"
+    },
+    {
+        "file:": "06-text-sudimost.jpg",
+        "kind": "text",
+        "expectedMode": "imageAndText"
+    },
+    {
+        "file:": "07-text-burger.jpg",
+        "kind": "text",
+        "expectedMode": "imageAndText"
+    },
+    {
+        "file:": "08-text-sonic.jpg",
+        "kind": "text",
+        "expectedMode": "imageAndText"
+    },
+    {
+        "file:": "09-visual-iron.jpg",
+        "kind": "visual",
+        "expectedMode": "imageAndText"
+    },
+    {
+        "file:": "10-visual-jackson.jpg",
+        "kind": "visual",
+        "expectedMode": "imageAndText"
+    }
+]

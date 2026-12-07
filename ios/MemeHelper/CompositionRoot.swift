@@ -24,7 +24,7 @@ final class CompositionRoot {
         let detector: any SensitiveDetecting = CompositeSensitiveDetector(
             detectors: [RegexSensitiveDetector()] // TODO: добавить детектор имён (NLTagger)
         )
-        let imaging: any ImageProcessing = FakeImageProcessing() // TODO: VisionImageProcessing(config: config)
+        let imaging: any ImageProcessing = VisionImageProcessing()
         let service: any ExplainService = MockExplainService() // TODO: HTTPExplainService(baseURL:)
 
         let explainPhrase = ExplainPhraseUseCase(
