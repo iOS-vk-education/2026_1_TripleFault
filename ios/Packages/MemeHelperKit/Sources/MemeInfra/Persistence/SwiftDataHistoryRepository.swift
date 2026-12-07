@@ -1,13 +1,13 @@
 import Foundation
-import SwiftData
 import MemeCore
+import SwiftData
 
 @Model
 final class HistoryRecord {
     @Attribute(.unique) var id: UUID
     var createdAt: Date
     var kindRawValue: String
-    var languageRawValue: String
+    var languageCode: String
     var normalizedKey: String
     var fingerprintData: Data?
     @Attribute(.externalStorage) var thumbnailJPEG: Data?
@@ -19,7 +19,7 @@ final class HistoryRecord {
         id: UUID,
         createdAt: Date,
         kindRawValue: String,
-        languageRawValue: String,
+        languageCode: String,
         normalizedKey: String,
         fingerprintData: Data?,
         thumbnailJPEG: Data?,
@@ -30,7 +30,7 @@ final class HistoryRecord {
         self.id = id
         self.createdAt = createdAt
         self.kindRawValue = kindRawValue
-        self.languageRawValue = languageRawValue
+        self.languageCode = languageCode
         self.normalizedKey = normalizedKey
         self.fingerprintData = fingerprintData
         self.thumbnailJPEG = thumbnailJPEG
@@ -46,7 +46,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
 
     public init(modelContainer: ModelContainer, fingerprintThreshold: Float = 0.5) {
         let modelContext = ModelContext(modelContainer)
-        self.modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
+        modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
         self.modelContainer = modelContainer
         self.fingerprintThreshold = fingerprintThreshold
     }
@@ -58,6 +58,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
         self.init(modelContainer: container, fingerprintThreshold: fingerprintThreshold)
     }
 
+    // MARK: - HistoryRepository
 
     public func save(_ entry: HistoryEntry) async throws {
         let entryId = entry.id
@@ -65,13 +66,15 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
             predicate: #Predicate { $0.id == entryId }
         )
 
-        let explanationData = try JSONEncoder().encode(entry.explanation)
-        let fingerprintData = try entry.fingerprint.map { try JSONEncoder().encode($0) }
+        let explanationData = try JSONEncoder().encode(StoredExplanation(from: entry.explanation))
+        let fingerprintData = try entry.fingerprint.map {
+            try JSONEncoder().encode(StoredFingerprint(from: $0))
+        }
 
         if let existing = try modelContext.fetch(descriptor).first {
             existing.createdAt = entry.createdAt
             existing.kindRawValue = entry.kind.rawValue
-            existing.languageRawValue = entry.language.rawValue
+            existing.languageCode = entry.language.code
             existing.normalizedKey = entry.normalizedKey
             existing.fingerprintData = fingerprintData
             existing.thumbnailJPEG = entry.thumbnailJPEG
@@ -83,7 +86,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
                 id: entry.id,
                 createdAt: entry.createdAt,
                 kindRawValue: entry.kind.rawValue,
-                languageRawValue: entry.language.rawValue,
+                languageCode: entry.language.code,
                 normalizedKey: entry.normalizedKey,
                 fingerprintData: fingerprintData,
                 thumbnailJPEG: entry.thumbnailJPEG,
@@ -107,11 +110,11 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
 
     public func find(normalizedKey: String, language: Language) async throws -> HistoryEntry? {
         guard !normalizedKey.isEmpty else { return nil }
-        let langRaw = language.rawValue
+        let code = language.code
 
         let descriptor = FetchDescriptor<HistoryRecord>(
             predicate: #Predicate {
-                $0.normalizedKey == normalizedKey && $0.languageRawValue == langRaw
+                $0.normalizedKey == normalizedKey && $0.languageCode == code
             },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
@@ -121,10 +124,10 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
     }
 
     public func find(fingerprint: Fingerprint, language: Language) async throws -> HistoryEntry? {
-        let langRaw = language.rawValue
+        let code = language.code
         let descriptor = FetchDescriptor<HistoryRecord>(
             predicate: #Predicate {
-                $0.languageRawValue == langRaw && $0.fingerprintData != nil
+                $0.languageCode == code && $0.fingerprintData != nil
             },
             sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
         )
@@ -134,8 +137,8 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
 
         for record in records {
             guard let data = record.fingerprintData else { continue }
-            let storedFingerprint = try JSONDecoder().decode(Fingerprint.self, from: data)
-            if let distance = storedFingerprint.distance(to: fingerprint), distance <= threshold {
+            let stored = try JSONDecoder().decode(StoredFingerprint.self, from: data).toDomain()
+            if let distance = stored.distance(to: fingerprint), distance <= threshold {
                 return try toDomain(record: record)
             }
         }
@@ -171,13 +174,16 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
         try modelContext.save()
     }
 
+    // MARK: - Mapping
 
     private func toDomain(record: HistoryRecord) throws -> HistoryEntry {
         let kind = EntryKind(rawValue: record.kindRawValue) ?? .phrase
-        let language = Language(rawValue: record.languageRawValue) ?? .ru
-        let explanation = try JSONDecoder().decode(Explanation.self, from: record.explanationData)
+        let language = Language(record.languageCode)
+        let explanation = try JSONDecoder()
+            .decode(StoredExplanation.self, from: record.explanationData)
+            .toDomain()
         let fingerprint = try record.fingerprintData.map {
-            try JSONDecoder().decode(Fingerprint.self, from: $0)
+            try JSONDecoder().decode(StoredFingerprint.self, from: $0).toDomain()
         }
 
         return HistoryEntry(
@@ -191,5 +197,68 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
             isFavorite: record.isFavorite,
             isDisputed: record.isDisputed
         )
+    }
+}
+
+// MARK: - Codable DTOs
+
+private struct StoredExplanation: Codable {
+    let id: UUID
+    let title: String
+    let meaning: String
+    let joke: String
+    let usage: String
+    let originText: String?
+    let originSourceURL: String?
+    let originSourceTitle: String?
+    let replies: [String]
+    let provenanceRawValue: String
+
+    init(from explanation: Explanation) {
+        id = explanation.id
+        title = explanation.title
+        meaning = explanation.meaning
+        joke = explanation.joke
+        usage = explanation.usage
+        originText = explanation.origin.text
+        originSourceURL = explanation.origin.source?.url.absoluteString
+        originSourceTitle = explanation.origin.source?.title
+        replies = explanation.replies
+        provenanceRawValue = explanation.provenance.rawValue
+    }
+
+    func toDomain() -> Explanation {
+        let sourceLink: SourceLink? = if let urlString = originSourceURL {
+            SourceLink(urlString: urlString, title: originSourceTitle)
+        } else {
+            nil
+        }
+        let origin = Origin(text: originText, source: sourceLink)
+        let provenance = Provenance(rawValue: provenanceRawValue) ?? .history
+
+        return Explanation(
+            id: id,
+            title: title,
+            meaning: meaning,
+            joke: joke,
+            usage: usage,
+            origin: origin,
+            replies: replies,
+            provenance: provenance
+        )
+    }
+}
+
+private struct StoredFingerprint: Codable {
+    let revision: Int
+    let vector: [Float]
+
+    init(from fingerprint: Fingerprint) {
+        revision = fingerprint.revision
+        vector = fingerprint.vector
+    }
+
+    func toDomain() -> Fingerprint {
+        Fingerprint(revision: revision, vector: vector)
     }
 }
