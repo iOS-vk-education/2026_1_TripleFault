@@ -130,16 +130,19 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
 
         let records = try modelContext.fetch(descriptor)
         let threshold = fingerprintThreshold
+        var best: (record: HistoryRecord, distance: Float)?
 
         for record in records {
             guard let data = record.fingerprintData else { continue }
             let stored = try JSONDecoder().decode(StoredFingerprint.self, from: data).toDomain()
-            if let distance = stored.distance(to: fingerprint), distance <= threshold {
-                return try toDomain(record: record)
+            guard let distance = stored.distance(to: fingerprint), distance <= threshold else { continue }
+            if distance < (best?.distance ?? .infinity) {
+                best = (record, distance)
             }
         }
 
-        return nil
+        guard let bestRecord = best?.record else { return nil }
+        return try toDomain(record: bestRecord)
     }
 
     public func delete(id: UUID) async throws {
