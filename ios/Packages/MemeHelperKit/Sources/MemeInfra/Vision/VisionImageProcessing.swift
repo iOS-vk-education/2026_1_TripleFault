@@ -110,7 +110,7 @@ public struct VisionImageProcessing: ImageProcessing {
             let line = RecognizedLine(
                 text: candidate.string,
                 box: box,
-                words: []
+                words: words
             )
             
             lines.append(line)
