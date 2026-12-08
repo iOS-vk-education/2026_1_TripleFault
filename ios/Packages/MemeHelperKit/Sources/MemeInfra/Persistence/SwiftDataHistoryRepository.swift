@@ -67,9 +67,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
         )
 
         let explanationData = try JSONEncoder().encode(StoredExplanation(from: entry.explanation))
-        let fingerprintData = try entry.fingerprint.map {
-            try JSONEncoder().encode(StoredFingerprint(from: $0))
-        }
+        let fingerprintData = try encodeFingerprint(entry.fingerprint)
 
         if let existing = try modelContext.fetch(descriptor).first {
             existing.createdAt = entry.createdAt
@@ -79,8 +77,6 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
             existing.fingerprintData = fingerprintData
             existing.thumbnailJPEG = entry.thumbnailJPEG
             existing.explanationData = explanationData
-            existing.isFavorite = entry.isFavorite
-            existing.isDisputed = entry.isDisputed
         } else {
             let record = HistoryRecord(
                 id: entry.id,
@@ -175,6 +171,11 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
     }
 
     // MARK: - Mapping
+
+    private func encodeFingerprint(_ fingerprint: Fingerprint?) throws -> Data? {
+        guard let fingerprint, !fingerprint.vector.isEmpty else { return nil }
+        return try JSONEncoder().encode(StoredFingerprint(from: fingerprint))
+    }
 
     private func toDomain(record: HistoryRecord) throws -> HistoryEntry {
         let kind = EntryKind(rawValue: record.kindRawValue) ?? .phrase
