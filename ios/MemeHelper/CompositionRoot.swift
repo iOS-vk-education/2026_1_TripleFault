@@ -19,7 +19,11 @@ final class CompositionRoot {
         } else {
             EmptyKnowledgeLookup()
         }
-        let historyRepository: any HistoryRepository = InMemoryHistoryRepository() // TODO: SwiftDataHistoryRepository
+        let historyRepository: any HistoryRepository = if let swiftData = try? SwiftDataHistoryRepository() {
+            swiftData
+        } else {
+            InMemoryHistoryRepository()
+        }
         let identity: any InstallIdentityProviding = UserDefaultsInstallIdentity()
         let detector: any SensitiveDetecting = CompositeSensitiveDetector(
             detectors: [RegexSensitiveDetector()] // TODO: добавить детектор имён (NLTagger)
