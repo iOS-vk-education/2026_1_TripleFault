@@ -236,15 +236,14 @@ private struct StoredExplanation: Codable {
     }
 
     func toDomain() -> Explanation {
-        let origin: ExplanationOrigin?
-        if let originText {
-            origin = ExplanationOrigin(
+        let origin: ExplanationOrigin? = if let originText {
+            ExplanationOrigin(
                 text: originText,
                 sourceURL: originSourceURL.flatMap(URL.init(string:)),
                 sourceTitle: originSourceTitle
             )
         } else {
-            origin = nil
+            nil
         }
 
         return Explanation(
