@@ -228,23 +228,21 @@ private struct StoredExplanation: Codable {
         meaning = explanation.meaning
         joke = explanation.joke
         usage = explanation.usage
-        originText = explanation.origin?.text
-        originSourceURL = explanation.origin?.sourceURL?.absoluteString
-        originSourceTitle = explanation.origin?.sourceTitle
+        originText = explanation.origin.text
+        originSourceURL = explanation.origin.source?.url.absoluteString
+        originSourceTitle = explanation.origin.source?.title
         replies = explanation.replies
         provenanceRawValue = explanation.provenance.rawValue
     }
 
     func toDomain() -> Explanation {
-        let origin: ExplanationOrigin? = if let originText {
-            ExplanationOrigin(
-                text: originText,
-                sourceURL: originSourceURL.flatMap(URL.init(string:)),
-                sourceTitle: originSourceTitle
-            )
+        let sourceLink: SourceLink? = if let urlString = originSourceURL {
+            SourceLink(urlString: urlString, title: originSourceTitle)
         } else {
             nil
         }
+        let origin = Origin(text: originText, source: sourceLink)
+        let provenance = Provenance(rawValue: provenanceRawValue) ?? .history
 
         return Explanation(
             id: id,
@@ -254,19 +252,21 @@ private struct StoredExplanation: Codable {
             usage: usage,
             origin: origin,
             replies: replies,
-            provenance: ExplanationProvenance(rawValue: provenanceRawValue) ?? .ai
+            provenance: provenance
         )
     }
 }
 
 private struct StoredFingerprint: Codable {
+    let revision: Int
     let vector: [Float]
 
     init(from fingerprint: Fingerprint) {
+        revision = fingerprint.revision
         vector = fingerprint.vector
     }
 
     func toDomain() -> Fingerprint {
-        Fingerprint(vector: vector)
+        Fingerprint(revision: revision, vector: vector)
     }
 }
