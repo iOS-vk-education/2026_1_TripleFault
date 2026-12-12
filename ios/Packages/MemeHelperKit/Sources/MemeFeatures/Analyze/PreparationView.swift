@@ -1,6 +1,6 @@
+import ImageIO
 import MemeCore
 import SwiftUI
-import ImageIO
 
 public struct PreparationView: View {
     @Bindable private var viewModel: PreparationViewModel
@@ -14,7 +14,8 @@ public struct PreparationView: View {
             if viewModel.session.mode == .imageAndText {
                 Section("Предпросмотр отправляемого изображения") {
                     if let jpeg = viewModel.material?.jpeg,
-                       let image = previewImage(from: jpeg) {
+                       let image = previewImage(from: jpeg)
+                    {
                         image
                             .resizable()
                             .scaledToFit()
@@ -81,16 +82,16 @@ public struct PreparationView: View {
         }
         .task { await viewModel.refresh() }
     }
-    
+
     private func previewImage(from data: Data) -> Image? {
         guard
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
-                else {
+        else {
             return nil
         }
-        
-        return Image(decorative: cgImage, scale:1, orientation: .up)
+
+        return Image(decorative: cgImage, scale: 1, orientation: .up)
     }
 
     private var modeBinding: Binding<SendMode> {
