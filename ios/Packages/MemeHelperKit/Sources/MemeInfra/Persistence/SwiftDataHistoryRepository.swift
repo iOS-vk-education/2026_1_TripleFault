@@ -42,7 +42,9 @@ final class HistoryRecord {
 
 @ModelActor
 public actor SwiftDataHistoryRepository: HistoryRepository {
-    private var fingerprintThreshold: Float = 0.5
+    private let fingerprintThreshold: Float
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
 
     public init(modelContainer: ModelContainer, fingerprintThreshold: Float = 0.5) {
         let modelContext = ModelContext(modelContainer)
@@ -66,7 +68,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
             predicate: #Predicate { $0.id == entryId }
         )
 
-        let explanationData = try JSONEncoder().encode(StoredExplanation(from: entry.explanation))
+        let explanationData = try encoder.encode(StoredExplanation(from: entry.explanation))
         let fingerprintData = try encodeFingerprint(entry.fingerprint)
 
         if let existing = try modelContext.fetch(descriptor).first {
@@ -77,6 +79,8 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
             existing.fingerprintData = fingerprintData
             existing.thumbnailJPEG = entry.thumbnailJPEG
             existing.explanationData = explanationData
+            existing.isFavorite = entry.isFavorite
+            existing.isDisputed = entry.isDisputed
         } else {
             let record = HistoryRecord(
                 id: entry.id,
@@ -134,7 +138,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
 
         for record in records {
             guard let data = record.fingerprintData else { continue }
-            let stored = try JSONDecoder().decode(StoredFingerprint.self, from: data).toDomain()
+            let stored = try decoder.decode(StoredFingerprint.self, from: data).toDomain()
             guard let distance = stored.distance(to: fingerprint), distance <= threshold else { continue }
             if distance < (best?.distance ?? .infinity) {
                 best = (record, distance)
@@ -177,17 +181,17 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
 
     private func encodeFingerprint(_ fingerprint: Fingerprint?) throws -> Data? {
         guard let fingerprint, !fingerprint.vector.isEmpty else { return nil }
-        return try JSONEncoder().encode(StoredFingerprint(from: fingerprint))
+        return try encoder.encode(StoredFingerprint(from: fingerprint))
     }
 
     private func toDomain(record: HistoryRecord) throws -> HistoryEntry {
         let kind = EntryKind(rawValue: record.kindRawValue) ?? .phrase
         let language = Language(record.languageCode)
-        let explanation = try JSONDecoder()
+        let explanation = try decoder
             .decode(StoredExplanation.self, from: record.explanationData)
             .toDomain()
         let fingerprint = try record.fingerprintData.map {
-            try JSONDecoder().decode(StoredFingerprint.self, from: $0).toDomain()
+            try decoder.decode(StoredFingerprint.self, from: $0).toDomain()
         }
 
         return HistoryEntry(
@@ -224,21 +228,24 @@ private struct StoredExplanation: Codable {
         meaning = explanation.meaning
         joke = explanation.joke
         usage = explanation.usage
-        originText = explanation.origin.text
-        originSourceURL = explanation.origin.source?.url.absoluteString
-        originSourceTitle = explanation.origin.source?.title
+        originText = explanation.origin?.text
+        originSourceURL = explanation.origin?.sourceURL?.absoluteString
+        originSourceTitle = explanation.origin?.sourceTitle
         replies = explanation.replies
         provenanceRawValue = explanation.provenance.rawValue
     }
 
     func toDomain() -> Explanation {
-        let sourceLink: SourceLink? = if let urlString = originSourceURL {
-            SourceLink(urlString: urlString, title: originSourceTitle)
+        let origin: ExplanationOrigin?
+        if let originText {
+            origin = ExplanationOrigin(
+                text: originText,
+                sourceURL: originSourceURL.flatMap(URL.init(string:)),
+                sourceTitle: originSourceTitle
+            )
         } else {
-            nil
+            origin = nil
         }
-        let origin = Origin(text: originText, source: sourceLink)
-        let provenance = Provenance(rawValue: provenanceRawValue) ?? .history
 
         return Explanation(
             id: id,
@@ -248,21 +255,19 @@ private struct StoredExplanation: Codable {
             usage: usage,
             origin: origin,
             replies: replies,
-            provenance: provenance
+            provenance: ExplanationProvenance(rawValue: provenanceRawValue) ?? .ai
         )
     }
 }
 
 private struct StoredFingerprint: Codable {
-    let revision: Int
     let vector: [Float]
 
     init(from fingerprint: Fingerprint) {
-        revision = fingerprint.revision
         vector = fingerprint.vector
     }
 
     func toDomain() -> Fingerprint {
-        Fingerprint(revision: revision, vector: vector)
+        Fingerprint(vector: vector)
     }
 }
