@@ -42,7 +42,7 @@ final class HistoryRecord {
 
 @ModelActor
 public actor SwiftDataHistoryRepository: HistoryRepository {
-    private let fingerprintThreshold: Float
+    private var fingerprintThreshold: Float = 0.5
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
