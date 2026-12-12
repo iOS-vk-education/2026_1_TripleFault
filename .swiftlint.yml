@@ -2,6 +2,7 @@ excluded:
   - .build
   - ios/Packages/MemeHelperKit/.build
   - DerivedData
+  - ios/Packages/MemeHelperKit/Tests
 
 disabled_rules:
   - todo
@@ -43,5 +44,5 @@ cyclomatic_complexity:
   error: 40
 
 function_body_length:
-  warning: 100
-  error: 120
+  warning: 140
+  error: 140

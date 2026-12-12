@@ -30,29 +30,29 @@ public final class PreparationViewModel {
     public func refresh() async {
         let id = UUID()
         refreshID = id
-        
+
         await performRefresh(id: id)
     }
-    
+
     private func performRefresh(id: UUID) async {
         isPreparing = true
         material = nil
         errorMessage = nil
-        
+
         do {
             let prepared = try await prepareUseCase.execute(session: session)
             guard refreshID == id else { return }
-            
+
             material = prepared
         } catch {
             guard refreshID == id else { return }
-            
+
             material = nil
             errorMessage = ErrorPresenter.message(for: error)
         }
-        
+
         guard refreshID == id else { return }
-        
+
         isPreparing = false
     }
 
@@ -66,15 +66,15 @@ public final class PreparationViewModel {
         session.mode = mode
         invalidateAndRefresh()
     }
-    
+
     private func invalidateAndRefresh() {
         let id = UUID()
         refreshID = id
-        
+
         material = nil
         isPreparing = true
         errorMessage = nil
-        
+
         Task {
             await performRefresh(id: id)
         }
