@@ -1,20 +1,123 @@
 import Foundation
 import MemeCore
+import Vision
+import ImageIO
 
 // TODO: мок, удалить после полноценной реализации.
 public struct FakeImageProcessing: ImageProcessing {
-    public init() {}
+    private let config: PipelineConfig
+    
+    public init(config: PipelineConfig = .default) {
+        self.config = config
+    }
+    
 
     public func analyze(_ imageData: Data) async throws -> ImageAnalysis {
-        let lines = [
-            Self.makeLine("Анна: позвони мне +7 912 345-67-89", row: 0),
-            Self.makeLine("моя почта anna.petrova@example.com", row: 1),
-            Self.makeLine("ну ты кринж конечно", row: 2),
-        ]
+        let imageSource = CGImageSourceCreateWithData(
+            imageData as CFData,
+            nil
+        )
+        
+        guard
+            let imageSource,
+            let cgImage = CGImageSourceCreateImageAtIndex(
+                imageSource,
+                0,
+                nil
+            )
+                else {
+            throw ImageProcessingError.unreadableImage
+        }
+        
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = config.ocrLanguages
+        
+        let handler = VNImageRequestHandler(
+            cgImage: cgImage,
+            options: [:]
+        )
+        
+        try handler.perform([request])
+        
+        let observations = request.results ?? []
+        
+        var lines: [RecognizedLine] = []
+        
+        for observation in observations {
+            guard let candidate = observation.topCandidates(1).first else {
+                continue
+            }
+            
+            let visionBox = observation.boundingBox
+            
+            let box = NormalizedRect(
+                x: visionBox.minX,
+                y: 1 - visionBox.maxY,
+                width: visionBox.width,
+                height: visionBox.height
+            )
+            
+            var words: [RecognizedWord] = []
+            
+            candidate.string.enumerateSubstrings(
+                in: candidate.string.startIndex..<candidate.string.endIndex,
+                options: .byWords
+            ) { substring, range, _, _ in
+                guard let substring else {
+                    return
+                }
+                
+                guard let wordBox = try? candidate.boundingBox(for: range) else {
+                    return
+                }
+                
+                let rect = wordBox.boundingBox
+                
+                let normalizedWordBox = NormalizedRect(
+                    x: rect.minX,
+                    y: 1 - rect.maxY,
+                    width: rect.width,
+                    height: rect.height
+                )
+                
+                let span = TextSpan(
+                    start: candidate.string.distance(
+                        from: candidate.string.startIndex,
+                        to: range.lowerBound
+                    ),
+                    length: candidate.string.distance(
+                        from: range.lowerBound,
+                        to: range.upperBound
+                    )
+                )
+                
+                let word = RecognizedWord(
+                    text: substring,
+                    span: span,
+                    box: normalizedWordBox
+                )
+                
+                words.append(word)
+            }
+            
+            let line = RecognizedLine(
+                text: candidate.string,
+                box: box,
+                words: words
+            )
+            
+            lines.append(line)
+        }
+        
         return ImageAnalysis(
             normalizedJPEG: imageData,
             lines: lines,
-            fingerprint: Fingerprint(revision: 0, vector: [0, 0, 0, 0])
+            fingerprint: Fingerprint(
+                revision: 0,
+                vector: []
+            )
         )
     }
 
@@ -58,5 +161,5 @@ public struct FakeImageProcessing: ImageProcessing {
             box: NormalizedRect(x: 0, y: y, width: 1, height: 0.08),
             words: words
         )
-    }
+    } 
 }

@@ -9,10 +9,16 @@ import Foundation
 import Vision
 import ImageIO
 import MemeCore
+import CoreGraphics
+import UniformTypeIdentifiers
 
 public struct VisionImageProcessing: ImageProcessing {
     
-    public init() {}
+    private let config: PipelineConfig
+    
+    public init(config: PipelineConfig = .default) {
+        self.config = config
+    }
     
     public func analyze(_ imageData: Data) async throws -> ImageAnalysis {
         let imageSource = CGImageSourceCreateWithData(
@@ -34,7 +40,7 @@ public struct VisionImageProcessing: ImageProcessing {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
-        request.recognitionLanguages = ["ru-RU", "en-US"]
+        request.recognitionLanguages = config.ocrLanguages
         
         let handler = VNImageRequestHandler(
             cgImage: cgImage,
@@ -102,9 +108,6 @@ public struct VisionImageProcessing: ImageProcessing {
                 )
                 
                 words.append(word)
-            
-                print("Word: \(substring)")
-                print("Range: \(range)")
             }
             
             let line = RecognizedLine(
@@ -130,6 +133,138 @@ public struct VisionImageProcessing: ImageProcessing {
         _ analysis: ImageAnalysis,
         redactions: [RedactionRegion]
     ) async throws -> Data {
-        throw ImageProcessingError.notImplemented
+        // Декодирование исходного изображения
+        guard
+            let imageSource = CGImageSourceCreateWithData(
+                analysis.normalizedJPEG as CFData,
+                nil
+            ),
+            let cgImage = CGImageSourceCreateImageAtIndex(
+                imageSource,
+                0,
+                nil
+            )
+        else {
+            throw ImageProcessingError.unreadableImage
+        }
+        
+        let originalWidth = cgImage.width
+        let originalHeight = cgImage.height
+        
+        // Вычисление размера итогового изображения
+        let maxSide = CGFloat(config.maxImageSide)
+        guard maxSide > 0 else {
+            throw ImageProcessingError.processingFailed
+        }
+        
+        let scale = min(
+            1.0,
+            maxSide / CGFloat(max(originalWidth, originalHeight))
+        )
+        
+        let width = max(1, Int((CGFloat(originalWidth) * scale).rounded(.down)))
+        let height = max(1, Int((CGFloat(originalHeight) * scale).rounded(.down)))
+        
+        // Создание new bitmap context
+        guard let context = CGContext(
+            data: nil,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            throw ImageProcessingError.processingFailed
+        }
+        
+        context.interpolationQuality = .high
+        
+        // Отрисовка исходного изображения
+        context.draw(
+            cgImage,
+            in: CGRect(
+                x: 0,
+                y: 0,
+                width: CGFloat(width),
+                height: CGFloat(height)
+            )
+        )
+        
+        // Закрашивание выбранных областей
+        context.setFillColor(
+            red: 0,
+            green: 0,
+            blue: 0,
+            alpha: 1
+        )
+        
+        for region in redactions where region.isEnabled {
+            let box = region.box
+            
+            // Перевод нормализованных координат в пиксели
+            let minX = CGFloat(box.x) * CGFloat(width)
+            let minY = CGFloat(box.y) * CGFloat(height)
+            let boxWidth = CGFloat(box.width) * CGFloat(width)
+            let boxHeight = CGFloat(box.height) * CGFloat(height)
+            
+            // Запас вокруг распознанного текста
+            let padding = max(2, min(6, min(boxWidth, boxHeight) * 0.15))
+            
+            let rect = CGRect(
+                x: minX - padding,
+                y: CGFloat(height) - minY - boxHeight - padding,
+                width: boxWidth + padding * 2,
+                height: boxHeight + padding * 2
+            )
+            
+            // Ограничение прямоугольника по границам изображения
+            let clippedRect = rect.intersection(
+                CGRect(
+                    x: 0,
+                    y: 0,
+                    width: CGFloat(width),
+                    height: CGFloat(height)
+                )
+            )
+            
+            guard !clippedRect.isNull, !clippedRect.isEmpty else {
+                continue
+            }
+            
+            context.fill(clippedRect)
+        }
+        
+        // Получение измененного изображения
+        guard let outputImage = context.makeImage() else {
+            throw ImageProcessingError.processingFailed
+        }
+        
+        // Создание нового jpeg без исходных метаданных
+        let outputData = NSMutableData()
+        
+        guard let destination = CGImageDestinationCreateWithData(
+            outputData,
+            UTType.jpeg.identifier as CFString,
+            1,
+            nil
+        ) else {
+            throw ImageProcessingError.processingFailed
+        }
+        
+        CGImageDestinationAddImage(
+            destination,
+            outputImage,
+            [
+                kCGImageDestinationLossyCompressionQuality:
+                    config.jpegQuality
+            ] as CFDictionary
+        )
+        
+        guard CGImageDestinationFinalize(destination) else {
+            throw ImageProcessingError.processingFailed
+        }
+        
+        return outputData as Data
     }
 }
