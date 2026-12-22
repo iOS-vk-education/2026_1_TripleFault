@@ -28,7 +28,7 @@ final class CompositionRoot {
         let detector: any SensitiveDetecting = CompositeSensitiveDetector(
             detectors: [RegexSensitiveDetector(), NameSensitiveDetector()]
         )
-        let imaging: any ImageProcessing = VisionImageProcessing()
+        let imaging: any ImageProcessing = VisionImageProcessing(config: config)
         let service: any ExplainService = HTTPExplainService(baseURL: AppConfig.serverURL)
 
         let explainPhrase = ExplainPhraseUseCase(
