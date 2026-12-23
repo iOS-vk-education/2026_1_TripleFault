@@ -1,7 +1,6 @@
 import MemeCore
 
 /// Объединяет несколько детекторов; при пересечении побеждает тот, что указан раньше.
-/// TODO: подключить сюда реальный детектор имен.
 public struct CompositeSensitiveDetector: SensitiveDetecting {
     private let detectors: [any SensitiveDetecting]
 
