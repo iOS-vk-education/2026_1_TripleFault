@@ -5,13 +5,9 @@ import Observation
 @MainActor
 @Observable
 public final class AnalyzeViewModel {
-    public enum Route: Identifiable {
+    public enum Route {
         case preparation(PreparationViewModel)
         case card(CardViewModel)
-
-        public var id: String {
-            "analyze-flow"
-        }
     }
 
     public var phrase: String = ""
@@ -64,6 +60,7 @@ public final class AnalyzeViewModel {
                 let preparation = PreparationViewModel(
                     session: session,
                     prepare: prepareScreenshot,
+                    explain: explainScreenshot,
                     onSend: { [weak self] session, material in
                         self?.startScreenshotCard(session: session, material: material)
                     },

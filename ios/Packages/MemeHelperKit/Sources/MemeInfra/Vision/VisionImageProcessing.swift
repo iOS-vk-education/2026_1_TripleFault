@@ -147,7 +147,8 @@ public struct VisionImageProcessing: ImageProcessing {
 
     public func renderForSending(
         _ analysis: ImageAnalysis,
-        redactions: [RedactionRegion]
+        redactions: [RedactionRegion],
+        crop: MemeCore.NormalizedRect, manualMasks: [MemeCore.NormalizedRect]
     ) async throws -> Data {
         // Декодирование исходного изображения
         guard
@@ -155,7 +156,7 @@ public struct VisionImageProcessing: ImageProcessing {
                 analysis.normalizedJPEG as CFData,
                 nil
             ),
-            let cgImage = CGImageSourceCreateImageAtIndex(
+            let original = CGImageSourceCreateImageAtIndex(
                 imageSource,
                 0,
                 nil
@@ -164,6 +165,15 @@ public struct VisionImageProcessing: ImageProcessing {
             throw ImageProcessingError.unreadableImage
         }
 
+        try Task.checkCancellation()
+        let sourceWidth = CGFloat(original.width)
+        let sourceHeight = CGFloat(original.height)
+        let frame = CGRect(x: crop.x * sourceWidth, y: crop.y * sourceHeight,
+                           width: crop.width * sourceWidth, height: crop.height * sourceHeight)
+            .integral.intersection(CGRect(x: 0, y: 0, width: sourceWidth, height: sourceHeight))
+        guard !frame.isEmpty, let cgImage = original.cropping(to: frame) else {
+            throw ImageProcessingError.processingFailed
+        }
         let originalWidth = cgImage.width
         let originalHeight = cgImage.height
 
@@ -215,14 +225,13 @@ public struct VisionImageProcessing: ImageProcessing {
             alpha: 1
         )
 
-        for region in redactions where region.isEnabled {
-            let box = region.box
-
-            // Перевод нормализованных координат в пиксели
-            let minX = CGFloat(box.x) * CGFloat(width)
-            let minY = CGFloat(box.y) * CGFloat(height)
-            let boxWidth = CGFloat(box.width) * CGFloat(width)
-            let boxHeight = CGFloat(box.height) * CGFloat(height)
+        let boxes = redactions.filter(\.isEnabled).map(\.box) + manualMasks
+        for box in boxes where box.intersects(crop) {
+            // Рамки хранятся относительно полной картинки. Сдвигаем их в новый кадр.
+            let minX = (CGFloat(box.x) * sourceWidth - frame.minX) * CGFloat(width) / frame.width
+            let minY = (CGFloat(box.y) * sourceHeight - frame.minY) * CGFloat(height) / frame.height
+            let boxWidth = CGFloat(box.width) * sourceWidth * CGFloat(width) / frame.width
+            let boxHeight = CGFloat(box.height) * sourceHeight * CGFloat(height) / frame.height
 
             // Запас вокруг распознанного текста
             let padding = max(2, min(6, min(boxWidth, boxHeight) * 0.15))

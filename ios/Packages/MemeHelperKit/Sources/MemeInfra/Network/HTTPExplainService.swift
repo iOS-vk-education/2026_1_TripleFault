@@ -42,6 +42,10 @@ public struct HTTPExplainService: ExplainService {
         return URLSession(configuration: configuration)
     }
 
+    public func bodySize(for request: ExplainRequest) throws -> Int {
+        try encoder.body(for: request).count
+    }
+
     public func explain(_ request: ExplainRequest) -> AsyncThrowingStream<ExplainEvent, Error> {
         let (stream, continuation) = AsyncThrowingStream.makeStream(of: ExplainEvent.self)
 

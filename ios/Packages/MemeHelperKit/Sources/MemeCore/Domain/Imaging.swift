@@ -189,10 +189,6 @@ public struct PreparedMaterial: Sendable, Equatable {
         self.jpeg = jpeg
         self.redactedCount = redactedCount
     }
-
-    public var payloadBytes: Int {
-        text.utf8.count + (jpeg?.count ?? 0)
-    }
 }
 
 /// Параметры конвейера.

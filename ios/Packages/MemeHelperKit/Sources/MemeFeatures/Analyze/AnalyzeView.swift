@@ -39,8 +39,11 @@ public struct AnalyzeView: View {
                 }
             }
             .navigationTitle(Text(verbatim: "Meme Helper"))
-            .sheet(item: $viewModel.route) { route in
-                sheetContent(route)
+            .sheet(isPresented: Binding(
+                get: { viewModel.route != nil },
+                set: { if !$0 { viewModel.route = nil } }
+            )) {
+                if let route = viewModel.route { sheetContent(route) }
             }
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }
