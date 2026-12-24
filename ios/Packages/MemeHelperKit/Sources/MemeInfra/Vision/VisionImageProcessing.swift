@@ -114,7 +114,7 @@ public struct VisionImageProcessing: ImageProcessing {
         return ImageAnalysis(
             normalizedJPEG: try jpeg(cgImage, quality: 0.94),
             lines: lines,
-            fingerprint: Fingerprint(revision: 0, vector: []),
+            fingerprint: ImageFingerprint.make(cgImage) ?? Fingerprint(revision: 0, vector: []),
             suggestedCrop: suggestedCrop(for: cgImage, lines: lines)
         )
     }

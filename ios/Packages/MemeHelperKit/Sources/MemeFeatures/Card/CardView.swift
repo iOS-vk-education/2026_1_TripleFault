@@ -43,6 +43,14 @@ public struct CardView: View {
             Text(explanation.provenance.title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if let ask = viewModel.askAI {
+                if explanation.provenance == .localKnowledge {
+                    Text("Объяснение шаблона. Ваша подпись может менять смысл.").font(.footnote)
+                }
+                Label("Без сети · отправлено 0 байт", systemImage: "iphone")
+                    .font(.callout).foregroundStyle(.green)
+                Button("Спросить у ИИ", action: ask).buttonStyle(.bordered)
+            }
             section(L10n.cardSectionMeaning, explanation.meaning)
             section(L10n.cardSectionJoke, explanation.joke)
             section(L10n.cardSectionUsage, explanation.usage)

@@ -54,25 +54,31 @@ public final class AnalyzeViewModel {
         do {
             let outcome = try await analyzeScreenshot.execute(imageData: data)
             switch outcome {
-            case let .resolvedLocally(explanation):
-                route = .card(CardViewModel(title: explanation.title, completed: explanation))
+            case let .resolvedLocally(explanation, session):
+                let card = CardViewModel(title: explanation.title, completed: explanation)
+                card.askAI = { [weak self] in self?.showPreparation(session) }
+                route = .card(card)
             case let .needsSending(session):
-                let preparation = PreparationViewModel(
-                    session: session,
-                    prepare: prepareScreenshot,
-                    explain: explainScreenshot,
-                    onSend: { [weak self] session, material in
-                        self?.startScreenshotCard(session: session, material: material)
-                    },
-                    onCancel: { [weak self] in
-                        self?.route = nil
-                    }
-                )
-                route = .preparation(preparation)
+                showPreparation(session)
             }
         } catch {
             errorMessage = ErrorPresenter.message(for: error)
         }
+    }
+
+    private func showPreparation(_ session: ScreenshotSession) {
+        let preparation = PreparationViewModel(
+            session: session,
+            prepare: prepareScreenshot,
+            explain: explainScreenshot,
+            onSend: { [weak self] session, material in
+                self?.startScreenshotCard(session: session, material: material)
+            },
+            onCancel: { [weak self] in
+                self?.route = nil
+            }
+        )
+        route = .preparation(preparation)
     }
 
     private func startScreenshotCard(session: ScreenshotSession, material: PreparedMaterial) {

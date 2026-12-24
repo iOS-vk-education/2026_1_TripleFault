@@ -18,7 +18,7 @@ public struct ScreenshotSession: Sendable, Equatable {
 
 public enum ScreenshotAnalysisOutcome: Sendable, Equatable {
     /// Совпадение в ЛБЗ или истории.
-    case resolvedLocally(Explanation)
+    case resolvedLocally(Explanation, ScreenshotSession)
     case needsSending(ScreenshotSession)
 }
 
@@ -44,15 +44,16 @@ public struct AnalyzeScreenshotUseCase: Sendable {
 
     public func execute(imageData: Data) async throws -> ScreenshotAnalysisOutcome {
         let analysis = try await imageProcessing.analyze(imageData)
-        if let local = try await resolver.resolve(fingerprint: analysis.fingerprint) {
-            return .resolvedLocally(local)
-        }
         var session = ScreenshotSession(
             analysis: analysis,
             regions: planner.plan(for: analysis.lines),
             mode: advisor.suggest(for: analysis.lines)
         )
         session.originalBytes = imageData.count
+        if !analysis.fingerprint.vector.isEmpty,
+           let local = try await resolver.resolve(fingerprint: analysis.fingerprint) {
+            return .resolvedLocally(local, session)
+        }
         return .needsSending(session)
     }
 }
@@ -133,7 +134,7 @@ public struct ExplainScreenshotUseCase: Sendable {
                 title: title,
                 kind: .screenshot,
                 normalizedKey: TextNormalizer.normalize(material.text),
-                fingerprint: session.analysis.fingerprint,
+                fingerprint: session.crop == .full ? session.analysis.fingerprint : nil,
                 thumbnailJPEG: material.jpeg
             )
         } catch {

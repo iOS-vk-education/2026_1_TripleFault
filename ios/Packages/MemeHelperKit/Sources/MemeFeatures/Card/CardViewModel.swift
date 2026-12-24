@@ -18,6 +18,7 @@ public final class CardViewModel {
 
     public let title: String
     public private(set) var state: State
+    public var askAI: (() -> Void)?
     public var contextInput: String = ""
 
     @ObservationIgnored private let source: Source?

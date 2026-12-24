@@ -193,6 +193,8 @@ public struct PreparedMaterial: Sendable, Equatable {
 
 /// Параметры конвейера.
 public struct PipelineConfig: Sendable, Equatable {
+    public var templateThreshold: Float = 0.26
+    public var historyThreshold: Float = 0.055
     public var ocrMaxSide = 2048
     public var maxImageSide: Int
     public var jpegQuality: Double
