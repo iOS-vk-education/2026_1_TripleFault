@@ -46,6 +46,7 @@ final class CompositionRoot {
         let manageHistory = ManageHistoryUseCase(history: historyRepository)
 
         analyze = AnalyzeViewModel(
+            manage: manageHistory,
             explainPhrase: explainPhrase,
             analyzeScreenshot: analyzeScreenshot,
             prepareScreenshot: prepareScreenshot,

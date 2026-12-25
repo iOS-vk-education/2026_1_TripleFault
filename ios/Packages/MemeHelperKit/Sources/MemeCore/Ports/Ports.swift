@@ -36,6 +36,7 @@ public protocol SensitiveDetecting: Sendable {
 /// Хранилище истории и избранного.
 public protocol HistoryRepository: Sendable {
     func save(_ entry: HistoryEntry) async throws
+    func entry(id: UUID) async throws -> HistoryEntry?
     func entries() async throws -> [HistoryEntry]
     func find(normalizedKey: String, language: Language) async throws -> HistoryEntry?
     func find(fingerprint: Fingerprint, language: Language) async throws -> HistoryEntry?

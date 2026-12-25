@@ -2,90 +2,139 @@ import Foundation
 import MemeCore
 import Observation
 
-@MainActor
-@Observable
+@MainActor @Observable
 public final class CardViewModel {
     public enum State {
         case loading
         case streaming(ExplanationDraft)
         case done(Explanation)
         case needsContext
-        case failed(String)
+        case failed(ExplainError, ExplanationDraft?)
+        case cancelled
     }
 
-    /// Источник прогресса. Параметр: уточнение контекста (nil при первом запуске).
-    public typealias Source = @Sendable (_ context: String?) -> AsyncThrowingStream<ExplainProgress, Error>
+    public typealias Source = @Sendable (_ context: String?, _ regenerate: Bool)
+        -> AsyncThrowingStream<ExplainProgress, Error>
 
     public let title: String
     public private(set) var state: State
+    public var contextInput = ""
     public var askAI: (() -> Void)?
-    public var contextInput: String = ""
-
-    @ObservationIgnored private let source: Source?
+    public var backToEditor: (() -> Void)?
+    public var preview: Data?
+    public private(set) var entry: HistoryEntry?
+    public private(set) var notice: String?
+    public var canRequest: Bool { source != nil }
+    private let manage: ManageHistoryUseCase
+    private let source: Source?
+    private var lastContext: String?
+    private var regenerate = false
     @ObservationIgnored private var task: Task<Void, Never>?
-    @ObservationIgnored private var hasStarted = false
 
-    /// Карточка, заполняемая потоком.
-    public init(title: String, source: @escaping Source) {
+    public init(title: String, manage: ManageHistoryUseCase, source: @escaping Source) {
         self.title = title
+        self.manage = manage
         self.source = source
         state = .loading
     }
 
-    /// Готовая карточка (локальный результат или запись истории).
-    public init(title: String, completed: Explanation) {
+    public init(title: String, completed: Explanation, manage: ManageHistoryUseCase) {
         self.title = title
+        self.manage = manage
         source = nil
         state = .done(completed)
     }
 
-    public func startIfNeeded() {
-        guard !hasStarted else { return }
-        start(context: nil)
+    public func startIfNeeded() async {
+        if case let .done(answer) = state {
+            await loadEntry(answer.id)
+        } else if task == nil {
+            start()
+        }
     }
 
     public func retryWithContext() {
         let text = contextInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        start(context: text.isEmpty ? nil : text)
+        guard !text.isEmpty else { return }
+        lastContext = text
+        start()
     }
 
-    public func retry() {
-        start(context: nil)
+    public func retry() { start() }
+
+    public func requestAnotherAnswer() {
+        if let askAI {
+            askAI()
+        } else {
+            regenerate = true
+            start()
+        }
     }
 
     public func cancel() {
         task?.cancel()
         switch state {
-        case .loading, .streaming:
-            state = .failed(L10n.cardCancelled)
-        default:
-            break
+        case .loading, .streaming: state = .cancelled
+        default: break
         }
     }
 
-    private func start(context: String?) {
+    private func start() {
         guard let source else { return }
-        hasStarted = true
         task?.cancel()
+        let stream = source(lastContext, regenerate)
+        entry = nil
+        notice = nil
         state = .loading
         task = Task { [weak self] in
+            var partial: ExplanationDraft?
             do {
-                for try await progress in source(context) {
-                    self?.apply(progress)
+                for try await progress in stream {
+                    guard !Task.isCancelled else { return }
+                    switch progress {
+                    case let .draft(draft):
+                        partial = draft
+                        self?.state = .streaming(draft)
+                    case let .completed(answer):
+                        self?.state = .done(answer)
+                        await self?.loadEntry(answer.id)
+                    case .needsContext:
+                        self?.state = .needsContext
+                    }
                 }
-            } catch is CancellationError {
-                // Отмена обработана в cancel().
             } catch {
-                self?.state = .failed(ErrorPresenter.message(for: error))
+                guard !Task.isCancelled else { return }
+                self?.state = .failed(error as? ExplainError ?? .serverBusy, partial)
             }
         }
     }
 
-    private func apply(_ progress: ExplainProgress) {
-        switch progress {
-        case let .draft(draft): state = .streaming(draft)
-        case let .completed(explanation): state = .done(explanation)
-        case .needsContext: state = .needsContext
+    private func loadEntry(_ id: UUID) async {
+        let result = try? await manage.entry(id: id)
+        guard !Task.isCancelled, case let .done(answer) = state, answer.id == id else { return }
+        entry = result
+        if result == nil { notice = "Не удалось прочитать запись истории." }
+    }
+
+    public func toggleFavorite() async {
+        guard var item = entry else { return }
+        item.isFavorite.toggle()
+        do {
+            try await manage.setFavorite(id: item.id, item.isFavorite)
+            if entry?.id == item.id { entry = item }
+        } catch {
+            notice = "Не удалось изменить избранное."
+        }
+    }
+
+    public func dispute() async {
+        guard var item = entry else { return }
+        do {
+            try await manage.markDisputed(id: item.id)
+            item.isDisputed = true
+            if entry?.id == item.id { entry = item }
+        } catch {
+            notice = "Не удалось сохранить отметку."
         }
     }
 }

@@ -79,8 +79,7 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
             existing.fingerprintData = fingerprintData
             existing.thumbnailJPEG = entry.thumbnailJPEG
             existing.explanationData = explanationData
-            existing.isFavorite = entry.isFavorite
-            existing.isDisputed = entry.isDisputed
+            // Повторное открытие локальной карточки не меняет отметки пользователя.
         } else {
             let record = HistoryRecord(
                 id: entry.id,
@@ -98,6 +97,12 @@ public actor SwiftDataHistoryRepository: HistoryRepository {
         }
 
         try modelContext.save()
+    }
+
+    public func entry(id: UUID) async throws -> HistoryEntry? {
+        let query = FetchDescriptor<HistoryRecord>(predicate: #Predicate { $0.id == id })
+        guard let record = try modelContext.fetch(query).first else { return nil }
+        return try toDomain(record: record)
     }
 
     public func entries() async throws -> [HistoryEntry] {

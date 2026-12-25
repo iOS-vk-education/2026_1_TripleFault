@@ -42,7 +42,8 @@ public final class HistoryViewModel {
     }
 
     public func open(_ entry: HistoryEntry) {
-        let card = CardViewModel(title: entry.explanation.title, completed: entry.explanation)
+        let card = CardViewModel(title: entry.explanation.title, completed: entry.explanation, manage: manage)
+        card.preview = entry.thumbnailJPEG
         selected = CardRoute(id: entry.id, viewModel: card)
     }
 }

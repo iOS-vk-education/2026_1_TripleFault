@@ -36,8 +36,7 @@ struct ExplainRunner: Sendable {
                     guard let explanation = draft.finalized(title: title) else {
                         throw ExplainError.emptyResponse
                     }
-                    continuation.yield(.completed(explanation))
-
+                    try Task.checkCancellation()
                     let entry = HistoryEntry(
                         kind: kind,
                         language: request.language,
@@ -47,6 +46,7 @@ struct ExplainRunner: Sendable {
                         explanation: explanation
                     )
                     try? await history.save(entry)
+                    continuation.yield(.completed(explanation))
                     continuation.finish()
                 } catch is CancellationError {
                     continuation.finish()

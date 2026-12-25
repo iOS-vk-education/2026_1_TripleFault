@@ -15,17 +15,20 @@ public final class AnalyzeViewModel {
     public private(set) var isProcessing = false
     public private(set) var errorMessage: String?
 
+    private let manage: ManageHistoryUseCase
     @ObservationIgnored private let explainPhrase: ExplainPhraseUseCase
     @ObservationIgnored private let analyzeScreenshot: AnalyzeScreenshotUseCase
     @ObservationIgnored private let prepareScreenshot: PrepareScreenshotUseCase
     @ObservationIgnored private let explainScreenshot: ExplainScreenshotUseCase
 
     public init(
+        manage: ManageHistoryUseCase,
         explainPhrase: ExplainPhraseUseCase,
         analyzeScreenshot: AnalyzeScreenshotUseCase,
         prepareScreenshot: PrepareScreenshotUseCase,
         explainScreenshot: ExplainScreenshotUseCase
     ) {
+        self.manage = manage
         self.explainPhrase = explainPhrase
         self.analyzeScreenshot = analyzeScreenshot
         self.prepareScreenshot = prepareScreenshot
@@ -41,8 +44,8 @@ public final class AnalyzeViewModel {
         let text = phrase.trimmingCharacters(in: .whitespacesAndNewlines)
         let useCase = explainPhrase
         route = .card(
-            CardViewModel(title: text, source: { context in
-                useCase.execute(phrase: text, context: context)
+            CardViewModel(title: text, manage: manage, source: { context, regenerate in
+                useCase.execute(phrase: text, context: context, regenerate: regenerate)
             })
         )
     }
@@ -55,7 +58,8 @@ public final class AnalyzeViewModel {
             let outcome = try await analyzeScreenshot.execute(imageData: data)
             switch outcome {
             case let .resolvedLocally(explanation, session):
-                let card = CardViewModel(title: explanation.title, completed: explanation)
+                let card = CardViewModel(title: explanation.title, completed: explanation, manage: manage)
+                card.preview = session.analysis.normalizedJPEG
                 card.askAI = { [weak self] in self?.showPreparation(session) }
                 route = .card(card)
             case let .needsSending(session):
@@ -83,10 +87,12 @@ public final class AnalyzeViewModel {
 
     private func startScreenshotCard(session: ScreenshotSession, material: PreparedMaterial) {
         let useCase = explainScreenshot
-        route = .card(
-            CardViewModel(title: L10n.analyzeScreenshotCardTitle, source: { context in
-                useCase.execute(session: session, material: material, context: context)
-            })
-        )
+        guard case let .preparation(editor)? = route else { return }
+        let card = CardViewModel(title: "Скриншот", manage: manage) { context, regenerate in
+            useCase.execute(session: session, material: material, context: context, regenerate: regenerate)
+        }
+        card.preview = material.jpeg
+        card.backToEditor = { [weak self] in self?.route = .preparation(editor) }
+        route = .card(card)
     }
 }
