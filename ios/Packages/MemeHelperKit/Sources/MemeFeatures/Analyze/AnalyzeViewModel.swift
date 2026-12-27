@@ -36,7 +36,7 @@ public final class AnalyzeViewModel {
     }
 
     public var canSubmitPhrase: Bool {
-        !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isProcessing && phrase.count <= ExplainRequest.Limits.maxTextLength && !phrase.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     public func submitPhrase() {

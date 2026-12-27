@@ -12,9 +12,9 @@ public struct RootView: View {
     public var body: some View {
         TabView {
             AnalyzeView(viewModel: analyze)
-                .tabItem { Label(L10n.tabAnalyze, systemImage: "sparkle.magnifyingglass") }
+                .tabItem { Label("Анализ", systemImage: "sparkle.magnifyingglass") }
             HistoryView(viewModel: history)
-                .tabItem { Label(L10n.tabHistory, systemImage: "clock") }
+                .tabItem { Label("История", systemImage: "clock") }
         }
     }
 }
