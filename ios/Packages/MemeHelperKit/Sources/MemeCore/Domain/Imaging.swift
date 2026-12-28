@@ -222,5 +222,4 @@ public struct PipelineConfig: Sendable, Equatable {
 public enum ImageProcessingError: Error, Sendable, Equatable {
     case unreadableImage
     case processingFailed
-    case notImplemented
 }
