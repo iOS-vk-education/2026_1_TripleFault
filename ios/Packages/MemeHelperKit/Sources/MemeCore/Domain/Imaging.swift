@@ -13,7 +13,7 @@ public struct NormalizedRect: Sendable, Equatable {
         self.height = height
     }
 
-    // Все рамки заданы в долях исходного кадра, начало координат слева сверху.
+    /// Все рамки заданы в долях исходного кадра, начало координат слева сверху.
     public static let full = NormalizedRect(x: 0, y: 0, width: 1, height: 1)
 
     public func intersects(_ b: Self) -> Bool {
@@ -116,7 +116,8 @@ public struct ImageAnalysis: Sendable, Equatable {
     public let suggestedCrop: NormalizedRect
 
     public init(normalizedJPEG: Data, lines: [RecognizedLine], fingerprint: Fingerprint,
-                suggestedCrop: NormalizedRect = .full) {
+                suggestedCrop: NormalizedRect = .full)
+    {
         self.suggestedCrop = suggestedCrop
         self.normalizedJPEG = normalizedJPEG
         self.lines = lines

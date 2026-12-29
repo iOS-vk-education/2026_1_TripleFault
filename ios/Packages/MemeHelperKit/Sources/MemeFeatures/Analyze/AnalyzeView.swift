@@ -50,11 +50,13 @@ public struct AnalyzeView: View {
                         Text("Слово или фраза").font(.headline)
                         Spacer()
                         PasteButton(payloadType: String.self) { strings in
-                            if let first = strings.first { viewModel.phrase = first }
+                            if let first = strings.first {
+                                viewModel.phrase = first
+                            }
                         }.buttonStyle(.borderless)
                     }
                     TextField("Например, «кринж»", text: $viewModel.phrase, axis: .vertical)
-                        .lineLimit(2...5).padding()
+                        .lineLimit(2 ... 5).padding()
                         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
                     if viewModel.phrase.count > ExplainRequest.Limits.maxTextLength {
                         Text("Сократите фразу до 4000 символов.").font(.footnote).foregroundStyle(.red)
@@ -73,9 +75,15 @@ public struct AnalyzeView: View {
             .navigationTitle(Text(verbatim: "Meme Helper"))
             .sheet(isPresented: Binding(
                 get: { viewModel.route != nil },
-                set: { if !$0 { viewModel.route = nil } }
+                set: {
+                    if !$0 {
+                        viewModel.route = nil
+                    }
+                }
             )) {
-                if let route = viewModel.route { sheetContent(route) }
+                if let route = viewModel.route {
+                    sheetContent(route)
+                }
             }
             .onChange(of: pickerItem) { _, item in
                 guard let item else { return }

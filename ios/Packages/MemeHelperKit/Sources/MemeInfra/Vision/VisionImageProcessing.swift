@@ -24,7 +24,7 @@ public struct VisionImageProcessing: ImageProcessing {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: config.ocrMaxSide
+            kCGImageSourceThumbnailMaxPixelSize: config.ocrMaxSide,
         ]
         guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
               let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
@@ -111,16 +111,16 @@ public struct VisionImageProcessing: ImageProcessing {
             lines.append(line)
         }
 
-        return ImageAnalysis(
-            normalizedJPEG: try jpeg(cgImage, quality: 0.94),
+        return try ImageAnalysis(
+            normalizedJPEG: jpeg(cgImage, quality: 0.94),
             lines: lines,
             fingerprint: ImageFingerprint.make(cgImage) ?? Fingerprint(revision: 0, vector: []),
             suggestedCrop: suggestedCrop(for: cgImage, lines: lines)
         )
     }
 
-    // Не обрезаем автоматически подпись или объект на краю экрана.
-    // Если Vision не нашёл объект, оставляем полный кадр.
+    /// Не обрезаем автоматически подпись или объект на краю экрана.
+    /// Если Vision не нашёл объект, оставляем полный кадр.
     private func suggestedCrop(for image: CGImage, lines: [RecognizedLine]) -> MemeCore.NormalizedRect {
         let request = VNGenerateAttentionBasedSaliencyImageRequest()
         let handler = VNImageRequestHandler(cgImage: image, options: [:])

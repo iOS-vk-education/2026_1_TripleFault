@@ -1,7 +1,7 @@
 import Foundation
 import MemeCore
 
-// Резервное хранилище, когда SwiftData недоступна.
+/// Резервное хранилище, когда SwiftData недоступна.
 public actor InMemoryHistoryRepository: HistoryRepository {
     private var storage: [HistoryEntry] = []
     private let fingerprintThreshold: Float

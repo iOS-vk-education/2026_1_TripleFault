@@ -4,12 +4,14 @@ import ImageIO
 import MemeCore
 import SwiftUI
 
-// И редактор, и шторка сравнения используют одну систему координат.
+/// И редактор, и шторка сравнения используют одну систему координат.
 enum ScreenshotImage {
     static func decode(_ data: Data, crop: NormalizedRect = .full) -> CGImage? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
-        if crop == .full { return image }
+        if crop == .full {
+            return image
+        }
         let w = CGFloat(image.width), h = CGFloat(image.height)
         let rect = CGRect(x: crop.x * w, y: crop.y * h, width: crop.width * w, height: crop.height * h)
         return image.cropping(to: rect.integral)
@@ -39,7 +41,7 @@ struct ScreenshotEditor: View {
                 }
                 .pickerStyle(.segmented)
                 Text(cropping ? "Выделите кадр по диагонали. Текст за рамкой не отправится." :
-                        "Проведите по диагонали, чтобы скрыть область. Коснитесь маски, чтобы снять её.")
+                    "Проведите по диагонали, чтобы скрыть область. Коснитесь маски, чтобы снять её.")
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let image {
@@ -60,7 +62,9 @@ struct ScreenshotEditor: View {
                     }.buttonStyle(.bordered)
                 } else {
                     Button("Отменить последнюю маску", systemImage: "arrow.uturn.backward") {
-                        if !draft.manualMasks.isEmpty { draft.manualMasks.removeLast() }
+                        if !draft.manualMasks.isEmpty {
+                            draft.manualMasks.removeLast()
+                        }
                     }
                     .disabled(draft.manualMasks.isEmpty)
                 }
@@ -110,7 +114,9 @@ struct ScreenshotEditor: View {
                 drawing = nil
                 let box = selection(value.startLocation, value.location, size)
                 if cropping {
-                    if box.width >= 0.06, box.height >= 0.06 { draft.crop = box }
+                    if box.width >= 0.06, box.height >= 0.06 {
+                        draft.crop = box
+                    }
                 } else if CGFloat(box.width) * size.width >= 5, CGFloat(box.height) * size.height >= 5 {
                     draft.manualMasks.append(box)
                 } else if CGFloat(box.width) * size.width < 5, CGFloat(box.height) * size.height < 5 {
@@ -132,7 +138,7 @@ struct ScreenshotEditor: View {
         let x2 = min(max(0, b.x / max(size.width, 1)), 1)
         let y1 = min(max(0, a.y / max(size.height, 1)), 1)
         let y2 = min(max(0, b.y / max(size.height, 1)), 1)
-        return NormalizedRect(x: min(x1, x2), y: min(y1, y2), width: abs(x1-x2), height: abs(y1-y2))
+        return NormalizedRect(x: min(x1, x2), y: min(y1, y2), width: abs(x1 - x2), height: abs(y1 - y2))
     }
 
     private func pixels(_ box: NormalizedRect, in size: CGSize) -> CGRect {

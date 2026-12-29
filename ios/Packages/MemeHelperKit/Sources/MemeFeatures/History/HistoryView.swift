@@ -16,7 +16,7 @@ public struct HistoryView: View {
         return viewModel.entries.filter { item in
             (!favoritesOnly || item.isFavorite) &&
                 (query.isEmpty || item.explanation.title.localizedCaseInsensitiveContains(query)
-                 || item.explanation.meaning.localizedCaseInsensitiveContains(query))
+                    || item.explanation.meaning.localizedCaseInsensitiveContains(query))
         }
     }
 
@@ -39,7 +39,7 @@ public struct HistoryView: View {
                             favoritesOnly ? "Нет избранных" : "Здесь пока пусто",
                             systemImage: favoritesOnly ? "star" : "clock",
                             description: Text(favoritesOnly ? "Нажмите на звезду в карточке." :
-                                                "Введите фразу или выберите скриншот на вкладке анализа.")
+                                "Введите фразу или выберите скриншот на вкладке анализа.")
                         )
                     }
                 } else {
@@ -100,8 +100,12 @@ public struct HistoryView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            if item.isDisputed { Image(systemName: "flag.fill").foregroundStyle(.secondary) }
-            if item.isFavorite { Image(systemName: "star.fill").foregroundStyle(.orange) }
+            if item.isDisputed {
+                Image(systemName: "flag.fill").foregroundStyle(.secondary)
+            }
+            if item.isFavorite {
+                Image(systemName: "star.fill").foregroundStyle(.orange)
+            }
         }.contentShape(Rectangle())
     }
 }

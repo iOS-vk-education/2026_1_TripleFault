@@ -53,7 +53,9 @@ public struct CardView: View {
         .task(id: copied) {
             guard copied != nil else { return }
             try? await Task.sleep(for: .seconds(1.5))
-            if !Task.isCancelled { copied = nil }
+            if !Task.isCancelled {
+                copied = nil
+            }
         }
     }
 
@@ -74,14 +76,16 @@ public struct CardView: View {
                 .textFieldStyle(.roundedBorder)
             Button("Повторить с уточнением") { viewModel.retryWithContext() }
                 .disabled(viewModel.contextInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                          || viewModel.contextInput.count > ExplainRequest.Limits.maxContextLength)
+                    || viewModel.contextInput.count > ExplainRequest.Limits.maxContextLength)
         case let .failed(error, draft):
             if let draft {
                 partial(draft)
                 Label("Ответ оборван", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             }
             Text(ErrorPresenter.message(for: error)).foregroundStyle(.red)
-            if error != .rateLimited { Button("Повторить") { viewModel.retry() } }
+            if error != .rateLimited {
+                Button("Повторить") { viewModel.retry() }
+            }
         case .cancelled:
             Text("Запрос отменён").foregroundStyle(.secondary)
             Button("Повторить") { viewModel.retry() }
@@ -99,9 +103,9 @@ public struct CardView: View {
         let local = answer.provenance != .ai
         Label(answer.provenance.title, systemImage: local ? "iphone" : "sparkles")
             .font(.subheadline.bold()).foregroundStyle(Color.accentColor)
-        if local && (viewModel.canRequest || viewModel.askAI != nil) {
+        if local, viewModel.canRequest || viewModel.askAI != nil {
             Text("Обработано на устройстве · отправлено 0 байт").font(.footnote)
-            if viewModel.askAI != nil && answer.provenance == .localKnowledge {
+            if viewModel.askAI != nil, answer.provenance == .localKnowledge {
                 Text("Распознан шаблон. Другая подпись может менять смысл.").foregroundStyle(.secondary)
             }
         }
@@ -110,7 +114,9 @@ public struct CardView: View {
         section("Когда использовать", answer.usage)
         VStack(alignment: .leading, spacing: 4) {
             Text("Происхождение").font(.headline)
-            if let origin = answer.origin.text { Text(origin) }
+            if let origin = answer.origin.text {
+                Text(origin)
+            }
             if let source = answer.origin.source {
                 Link(source.title ?? source.url.host ?? "Источник", destination: source.url)
             } else {
@@ -134,7 +140,9 @@ public struct CardView: View {
                 }
                 .accessibilityHint("Скопировать ответ")
             }
-            if copied != nil { Text("Скопировано").font(.footnote).foregroundStyle(.green) }
+            if copied != nil {
+                Text("Скопировано").font(.footnote).foregroundStyle(.green)
+            }
         }
         Divider()
         if let item = viewModel.entry {

@@ -44,7 +44,9 @@ public struct PreparationView: View {
                         }
                     }
                 }
-                if let error = viewModel.errorMessage { Text(error).foregroundStyle(.red) }
+                if let error = viewModel.errorMessage {
+                    Text(error).foregroundStyle(.red)
+                }
             } header: {
                 Text("Что уйдёт с телефона")
             } footer: {
@@ -130,7 +132,11 @@ public struct PreparationView: View {
             }
         }
         .alert("Заново собрать текст?", isPresented: Binding(
-            get: { pending != nil }, set: { if !$0 { pending = nil } }
+            get: { pending != nil }, set: {
+                if !$0 {
+                    pending = nil
+                }
+            }
         ), presenting: pending) { next in
             Button("Пересобрать", role: .destructive) { viewModel.update(next) }
             Button("Отмена", role: .cancel) {}
@@ -154,8 +160,11 @@ public struct PreparationView: View {
 
     private func update(_ next: ScreenshotSession) {
         guard next != viewModel.session else { return }
-        if viewModel.editedText == nil { viewModel.update(next) }
-        else { pending = next }
+        if viewModel.editedText == nil {
+            viewModel.update(next)
+        } else {
+            pending = next
+        }
     }
 
     private var modeBinding: Binding<SendMode> {
@@ -198,7 +207,7 @@ private struct ComparisonView: View {
                                 .mask(alignment: .trailing) {
                                     Rectangle().frame(width: max(0, proxy.size.width - x))
                                 }
-                            if fraction > 0 && fraction < 1 {
+                            if fraction > 0, fraction < 1 {
                                 Rectangle().fill(.white).frame(width: 2).shadow(radius: 2).offset(x: x)
                             }
                         }
@@ -207,7 +216,7 @@ private struct ComparisonView: View {
                     .frame(maxWidth: .infinity, maxHeight: 345)
                 HStack {
                     Text("До")
-                    Slider(value: $fraction, in: 0...1).accessibilityLabel("Сравнить до и после")
+                    Slider(value: $fraction, in: 0 ... 1).accessibilityLabel("Сравнить до и после")
                     Text("После")
                 }.font(.caption)
                 if fraction < 1 {

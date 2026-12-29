@@ -13,13 +13,13 @@ public struct NameSensitiveDetector: SensitiveDetecting {
     {
         self.minimumWordLength = minimumWordLength
         self.requiresCapitalization = requiresCapitalization
-        let calendarAndUI: Set<String> = [
+        let calendarAndUI: Set = [
             "mon", "tue", "wed", "thu", "fri", "sat", "sun", "monday", "tuesday",
             "wednesday", "thursday", "friday", "saturday", "sunday", "am", "pm",
             "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
             "january", "february", "march", "april", "june", "july", "august", "september",
             "october", "november", "december", "read", "seen", "today", "yesterday",
-            "imessage", "message", "me", "сегодня", "вчера", "прочитано", "доставлено"
+            "imessage", "message", "me", "сегодня", "вчера", "прочитано", "доставлено",
         ]
         self.excludedWords = calendarAndUI.union(excludedWords.map { TextNormalizer.normalize($0) })
     }
@@ -64,8 +64,8 @@ public struct NameSensitiveDetector: SensitiveDetecting {
         guard !words.isEmpty else { return false }
 
         return words.contains { word in
-            guard !excludedWords.contains(TextNormalizer.normalize(String(word))) else { return false }
-            guard word.count >= minimumWordLength, !word.contains(where: \.isNumber) else { return false }
+            guard !excludedWords.contains(TextNormalizer.normalize(String(word))), word.count >= minimumWordLength,
+                  !word.contains(where: \.isNumber) else { return false }
 
             return !requiresCapitalization || word.first?.isUppercase == true
         }

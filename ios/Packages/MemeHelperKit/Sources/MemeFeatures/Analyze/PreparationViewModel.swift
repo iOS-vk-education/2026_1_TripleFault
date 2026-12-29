@@ -20,7 +20,8 @@ public final class PreparationViewModel {
     public init(session: ScreenshotSession, prepare: PrepareScreenshotUseCase,
                 explain: ExplainScreenshotUseCase,
                 onSend: @escaping @MainActor (ScreenshotSession, PreparedMaterial) -> Void,
-                onCancel: @escaping @MainActor () -> Void) {
+                onCancel: @escaping @MainActor () -> Void)
+    {
         self.session = session
         self.prepare = prepare
         self.explain = explain
@@ -50,7 +51,7 @@ public final class PreparationViewModel {
         revision += 1
     }
 
-    // SwiftUI отменяет предыдущую задачу при смене revision.
+    /// SwiftUI отменяет предыдущую задачу при смене revision.
     public func refresh() async {
         guard isPreparing else { return }
         let current = revision
@@ -63,7 +64,7 @@ public final class PreparationViewModel {
             )
             material = final
             let clean = final.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if final.mode == .textOnly && clean.isEmpty {
+            if final.mode == .textOnly, clean.isEmpty {
                 errorMessage = "Добавьте текст или выберите отправку с картинкой."
             } else if final.text.count > ExplainRequest.Limits.maxTextLength {
                 errorMessage = "Сократите текст до \(ExplainRequest.Limits.maxTextLength) символов."
@@ -87,5 +88,7 @@ public final class PreparationViewModel {
         onSend(session, material)
     }
 
-    public func cancel() { onCancel() }
+    public func cancel() {
+        onCancel()
+    }
 }

@@ -14,12 +14,17 @@ final class CompositionRoot {
         let supportedLanguages: [Language] = [.ru]
         let language = Language.system(supported: supportedLanguages, fallback: .ru)
 
-        let knowledge: any KnowledgeLookup = if let bundled = try? BundledKnowledgeBase(languages: supportedLanguages, matchThreshold: config.templateThreshold) {
+        let knowledge: any KnowledgeLookup = if let bundled = try? BundledKnowledgeBase(
+            languages: supportedLanguages,
+            matchThreshold: config.templateThreshold
+        ) {
             bundled
         } else {
             EmptyKnowledgeLookup()
         }
-        let historyRepository: any HistoryRepository = if let swiftData = try? SwiftDataHistoryRepository(fingerprintThreshold: config.historyThreshold) {
+        let historyRepository: any HistoryRepository = if let swiftData =
+            try? SwiftDataHistoryRepository(fingerprintThreshold: config.historyThreshold)
+        {
             swiftData
         } else {
             InMemoryHistoryRepository(fingerprintThreshold: config.historyThreshold)

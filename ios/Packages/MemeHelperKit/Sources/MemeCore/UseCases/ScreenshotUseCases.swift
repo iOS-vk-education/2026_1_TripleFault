@@ -51,7 +51,8 @@ public struct AnalyzeScreenshotUseCase: Sendable {
         )
         session.originalBytes = imageData.count
         if !analysis.fingerprint.vector.isEmpty,
-           let local = try await resolver.resolve(fingerprint: analysis.fingerprint) {
+           let local = try await resolver.resolve(fingerprint: analysis.fingerprint)
+        {
             return .resolvedLocally(local, session)
         }
         return .needsSending(session)

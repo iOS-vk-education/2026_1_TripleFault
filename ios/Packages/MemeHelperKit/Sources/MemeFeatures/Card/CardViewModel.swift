@@ -24,7 +24,10 @@ public final class CardViewModel {
     public var preview: Data?
     public private(set) var entry: HistoryEntry?
     public private(set) var notice: String?
-    public var canRequest: Bool { source != nil }
+    public var canRequest: Bool {
+        source != nil
+    }
+
     private let manage: ManageHistoryUseCase
     private let source: Source?
     private var lastContext: String?
@@ -60,7 +63,9 @@ public final class CardViewModel {
         start()
     }
 
-    public func retry() { start() }
+    public func retry() {
+        start()
+    }
 
     public func requestAnotherAnswer() {
         if let askAI {
@@ -113,7 +118,9 @@ public final class CardViewModel {
         let result = try? await manage.entry(id: id)
         guard !Task.isCancelled, case let .done(answer) = state, answer.id == id else { return }
         entry = result
-        if result == nil { notice = "Не удалось прочитать запись истории." }
+        if result == nil {
+            notice = "Не удалось прочитать запись истории."
+        }
     }
 
     public func toggleFavorite() async {
@@ -121,7 +128,9 @@ public final class CardViewModel {
         item.isFavorite.toggle()
         do {
             try await manage.setFavorite(id: item.id, item.isFavorite)
-            if entry?.id == item.id { entry = item }
+            if entry?.id == item.id {
+                entry = item
+            }
         } catch {
             notice = "Не удалось изменить избранное."
         }
@@ -132,7 +141,9 @@ public final class CardViewModel {
         do {
             try await manage.markDisputed(id: item.id)
             item.isDisputed = true
-            if entry?.id == item.id { entry = item }
+            if entry?.id == item.id {
+                entry = item
+            }
         } catch {
             notice = "Не удалось сохранить отметку."
         }
