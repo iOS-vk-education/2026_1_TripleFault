@@ -10,7 +10,7 @@ public struct SendModeAdvisor: Sendable {
     public func suggest(for lines: [RecognizedLine]) -> SendMode {
         let characters = lines.reduce(0) { $0 + $1.text.count }
         let coverage = lines.reduce(0.0) { $0 + $1.box.area }
-        let enough = characters >= config.textOnlyMinCharacters
+        let enough = lines.count >= 6 && characters >= config.textOnlyMinCharacters
             && coverage >= config.textOnlyMinCoverage
         return enough ? .textOnly : .imageAndText
     }

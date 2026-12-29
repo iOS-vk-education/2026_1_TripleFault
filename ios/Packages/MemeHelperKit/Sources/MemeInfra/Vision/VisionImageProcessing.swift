@@ -20,21 +20,15 @@ public struct VisionImageProcessing: ImageProcessing {
     }
 
     public func analyze(_ imageData: Data) async throws -> ImageAnalysis {
-        let imageSource = CGImageSourceCreateWithData(
-            imageData as CFData,
-            nil
-        )
-
-        guard
-            let imageSource,
-            let cgImage = CGImageSourceCreateImageAtIndex(
-                imageSource,
-                0,
-                nil
-            )
-        else {
-            throw ImageProcessingError.unreadableImage
-        }
+        // ImageIO применяет ориентацию ещё до Vision. OCR и превью видят один кадр.
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: config.ocrMaxSide,
+        ]
+        guard let source = CGImageSourceCreateWithData(imageData as CFData, nil),
+              let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { throw ImageProcessingError.unreadableImage }
 
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
@@ -46,7 +40,9 @@ public struct VisionImageProcessing: ImageProcessing {
             options: [:]
         )
 
+        try Task.checkCancellation()
         try handler.perform([request])
+        try Task.checkCancellation()
 
         let observations = request.results ?? []
 
@@ -59,7 +55,7 @@ public struct VisionImageProcessing: ImageProcessing {
 
             let visionBox = observation.boundingBox
 
-            let box = NormalizedRect(
+            let box = MemeCore.NormalizedRect(
                 x: visionBox.minX,
                 y: 1 - visionBox.maxY,
                 width: visionBox.width,
@@ -78,7 +74,7 @@ public struct VisionImageProcessing: ImageProcessing {
 
                 let rect = wordBox.boundingBox
 
-                let normalizedWordBox = NormalizedRect(
+                let normalizedWordBox = MemeCore.NormalizedRect(
                     x: rect.minX,
                     y: 1 - rect.maxY,
                     width: rect.width,
@@ -108,25 +104,51 @@ public struct VisionImageProcessing: ImageProcessing {
             let line = RecognizedLine(
                 text: candidate.string,
                 box: box,
-                words: words
+                words: words,
+                confidence: candidate.confidence
             )
 
             lines.append(line)
         }
 
-        return ImageAnalysis(
-            normalizedJPEG: imageData,
+        return try ImageAnalysis(
+            normalizedJPEG: jpeg(cgImage, quality: 0.94),
             lines: lines,
-            fingerprint: Fingerprint(
-                revision: 0,
-                vector: []
-            )
+            fingerprint: ImageFingerprint.make(cgImage) ?? Fingerprint(revision: 0, vector: []),
+            suggestedCrop: suggestedCrop(for: cgImage, lines: lines)
         )
+    }
+
+    /// Не обрезаем автоматически подпись или объект на краю экрана.
+    /// Если Vision не нашёл объект, оставляем полный кадр.
+    private func suggestedCrop(for image: CGImage, lines: [RecognizedLine]) -> MemeCore.NormalizedRect {
+        let request = VNGenerateAttentionBasedSaliencyImageRequest()
+        let handler = VNImageRequestHandler(cgImage: image, options: [:])
+        do {
+            try handler.perform([request])
+        } catch {
+            return .full
+        }
+        guard let objects = request.results?.first?.salientObjects, !objects.isEmpty else { return .full }
+        var frame = CGRect.null
+        for object in objects {
+            let r = object.boundingBox
+            frame = frame.union(CGRect(x: r.minX, y: 1 - r.maxY, width: r.width, height: r.height))
+        }
+        for line in lines {
+            let r = line.box
+            frame = frame.union(CGRect(x: r.x, y: r.y, width: r.width, height: r.height))
+        }
+        frame = frame.insetBy(dx: -0.035, dy: -0.035)
+            .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard frame.width > 0.25, frame.height > 0.25 else { return .full }
+        return MemeCore.NormalizedRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
     }
 
     public func renderForSending(
         _ analysis: ImageAnalysis,
-        redactions: [RedactionRegion]
+        redactions: [RedactionRegion],
+        crop: MemeCore.NormalizedRect, manualMasks: [MemeCore.NormalizedRect]
     ) async throws -> Data {
         // Декодирование исходного изображения
         guard
@@ -134,7 +156,7 @@ public struct VisionImageProcessing: ImageProcessing {
                 analysis.normalizedJPEG as CFData,
                 nil
             ),
-            let cgImage = CGImageSourceCreateImageAtIndex(
+            let original = CGImageSourceCreateImageAtIndex(
                 imageSource,
                 0,
                 nil
@@ -143,6 +165,15 @@ public struct VisionImageProcessing: ImageProcessing {
             throw ImageProcessingError.unreadableImage
         }
 
+        try Task.checkCancellation()
+        let sourceWidth = CGFloat(original.width)
+        let sourceHeight = CGFloat(original.height)
+        let frame = CGRect(x: crop.x * sourceWidth, y: crop.y * sourceHeight,
+                           width: crop.width * sourceWidth, height: crop.height * sourceHeight)
+            .integral.intersection(CGRect(x: 0, y: 0, width: sourceWidth, height: sourceHeight))
+        guard !frame.isEmpty, let cgImage = original.cropping(to: frame) else {
+            throw ImageProcessingError.processingFailed
+        }
         let originalWidth = cgImage.width
         let originalHeight = cgImage.height
 
@@ -173,7 +204,7 @@ public struct VisionImageProcessing: ImageProcessing {
             throw ImageProcessingError.processingFailed
         }
 
-        context.interpolationQuality = .high
+        context.interpolationQuality = CGInterpolationQuality.high
 
         // Отрисовка исходного изображения
         context.draw(
@@ -194,14 +225,13 @@ public struct VisionImageProcessing: ImageProcessing {
             alpha: 1
         )
 
-        for region in redactions where region.isEnabled {
-            let box = region.box
-
-            // Перевод нормализованных координат в пиксели
-            let minX = CGFloat(box.x) * CGFloat(width)
-            let minY = CGFloat(box.y) * CGFloat(height)
-            let boxWidth = CGFloat(box.width) * CGFloat(width)
-            let boxHeight = CGFloat(box.height) * CGFloat(height)
+        let boxes = redactions.filter(\.isEnabled).map(\.box) + manualMasks
+        for box in boxes where box.intersects(crop) {
+            // Рамки хранятся относительно полной картинки. Сдвигаем их в новый кадр.
+            let minX = (CGFloat(box.x) * sourceWidth - frame.minX) * CGFloat(width) / frame.width
+            let minY = (CGFloat(box.y) * sourceHeight - frame.minY) * CGFloat(height) / frame.height
+            let boxWidth = CGFloat(box.width) * sourceWidth * CGFloat(width) / frame.width
+            let boxHeight = CGFloat(box.height) * sourceHeight * CGFloat(height) / frame.height
 
             // Запас вокруг распознанного текста
             let padding = max(2, min(6, min(boxWidth, boxHeight) * 0.15))
@@ -235,7 +265,11 @@ public struct VisionImageProcessing: ImageProcessing {
             throw ImageProcessingError.processingFailed
         }
 
-        // Создание нового jpeg без исходных метаданных
+        return try jpeg(outputImage, quality: config.jpegQuality)
+    }
+
+    private func jpeg(_ outputImage: CGImage, quality: Double) throws -> Data {
+        // Кодируем только пиксели, без словаря метаданных исходного файла.
         let outputData = NSMutableData()
 
         guard let destination = CGImageDestinationCreateWithData(
@@ -252,7 +286,7 @@ public struct VisionImageProcessing: ImageProcessing {
             outputImage,
             [
                 kCGImageDestinationLossyCompressionQuality:
-                    config.jpegQuality,
+                    quality,
             ] as CFDictionary
         )
 

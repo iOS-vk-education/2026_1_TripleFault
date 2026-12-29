@@ -28,21 +28,33 @@ public final class HistoryViewModel {
         do {
             entries = try await manage.list()
             errorMessage = nil
+            errorMessage = nil
         } catch {
             errorMessage = ErrorPresenter.message(for: error)
         }
     }
 
-    public func delete(at offsets: IndexSet) async {
-        let ids = offsets.map { entries[$0].id }
-        for id in ids {
-            try? await manage.delete(id: id)
+    public func delete(_ entry: HistoryEntry) async {
+        do {
+            try await manage.delete(id: entry.id)
+            await reload()
+        } catch {
+            errorMessage = "Не удалось удалить запись."
         }
-        await reload()
+    }
+
+    public func toggleFavorite(_ entry: HistoryEntry) async {
+        do {
+            try await manage.setFavorite(id: entry.id, !entry.isFavorite)
+            await reload()
+        } catch {
+            errorMessage = "Не удалось изменить избранное."
+        }
     }
 
     public func open(_ entry: HistoryEntry) {
-        let card = CardViewModel(title: entry.explanation.title, completed: entry.explanation)
+        let card = CardViewModel(title: entry.explanation.title, completed: entry.explanation, manage: manage)
+        card.preview = entry.thumbnailJPEG
         selected = CardRoute(id: entry.id, viewModel: card)
     }
 }

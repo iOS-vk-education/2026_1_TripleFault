@@ -1,7 +1,7 @@
 import Foundation
 import MemeCore
 
-// TODO: История в памяти, заменить на SwiftData-реализацию
+/// Резервное хранилище, когда SwiftData недоступна.
 public actor InMemoryHistoryRepository: HistoryRepository {
     private var storage: [HistoryEntry] = []
     private let fingerprintThreshold: Float
@@ -11,8 +11,17 @@ public actor InMemoryHistoryRepository: HistoryRepository {
     }
 
     public func save(_ entry: HistoryEntry) async throws {
+        var updated = entry
+        if let old = storage.first(where: { $0.id == entry.id }) {
+            updated.isFavorite = old.isFavorite
+            updated.isDisputed = old.isDisputed
+        }
         storage.removeAll { $0.id == entry.id }
-        storage.append(entry)
+        storage.append(updated)
+    }
+
+    public func entry(id: UUID) async throws -> HistoryEntry? {
+        storage.first { $0.id == id }
     }
 
     public func entries() async throws -> [HistoryEntry] {

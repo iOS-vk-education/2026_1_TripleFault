@@ -36,10 +36,19 @@ public struct RedactionPlanner: Sendable {
     public static func maskedText(
         lines: [RecognizedLine],
         regions: [RedactionRegion],
+        crop: NormalizedRect = .full,
+        manualMasks: [NormalizedRect] = [],
         placeholder: String = "[скрыто]" // TODO: fix ru hardcode
     ) -> String {
         var result: [String] = []
         for (index, line) in lines.enumerated() {
+            // Не отправляем обрезанные строки. Даже для режима без картинки
+            // прямоугольник скрывает весь задетый текст, включая знаки препинания.
+            guard crop == .full || crop.contains(line.box) else { continue }
+            if manualMasks.contains(where: { $0.intersects(line.box) }) {
+                result.append(placeholder)
+                continue
+            }
             let spans = regions
                 .filter { $0.isEnabled && $0.lineIndex == index }
                 .map(\.span)

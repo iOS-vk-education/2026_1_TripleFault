@@ -1,9 +1,14 @@
-import ImageIO
+import CoreGraphics
+import Foundation
 import MemeCore
 import SwiftUI
 
 public struct PreparationView: View {
     @Bindable private var viewModel: PreparationViewModel
+    @State private var showImageEditor = false
+    @State private var showTextEditor = false
+    @State private var text = ""
+    @State private var pending: ScreenshotSession?
 
     public init(viewModel: PreparationViewModel) {
         self.viewModel = viewModel
@@ -11,100 +16,214 @@ public struct PreparationView: View {
 
     public var body: some View {
         List {
-            if viewModel.session.mode == .imageAndText {
-                Section("Предпросмотр отправляемого изображения") {
-                    if let jpeg = viewModel.material?.jpeg,
-                       let image = previewImage(from: jpeg)
-                    {
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: 320, maxHeight: 500)
-                            .clipShape(RoundedRectangle(cornerRadius: 8))
-                    } else if viewModel.isPreparing {
-                        ProgressView()
-                            .frame(maxWidth: .infinity)
-                    } else if viewModel.errorMessage != nil {
-                        Text("Не удалось подготовить изображение.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        Text("Предпросмотр недоступен.")
-                            .foregroundStyle(.secondary)
+            Section {
+                Picker("Что отправить", selection: modeBinding) {
+                    Text("Только текст").tag(SendMode.textOnly)
+                    Text("С картинкой").tag(SendMode.imageAndText)
+                }.pickerStyle(.segmented)
+                if viewModel.isPreparing {
+                    ProgressView("Готовим предпросмотр…")
+                } else if let material = viewModel.material {
+                    HStack {
+                        Label("\(material.redactedCount) скрыто", systemImage: "eye.slash")
+                        Spacer()
+                        if let bytes = viewModel.bodyBytes {
+                            Text(ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
+                                .monospacedDigit().bold().accessibilityLabel("Размер запроса \(bytes) байт")
+                        }
                     }
-                }
-            }
-            Section(L10n.prepSectionPayload) {
-                Picker(L10n.prepModeLabel, selection: modeBinding) {
-                    Text(L10n.prepModeTextOnly).tag(SendMode.textOnly)
-                    Text(L10n.prepModeImageAndText).tag(SendMode.imageAndText)
-                }
-                if let material = viewModel.material {
-                    LabeledContent(L10n.prepPayloadSize, value: L10n.payloadBytes(material.payloadBytes))
-                    LabeledContent(L10n.prepRedactedCount, value: material.redactedCount.formatted())
-                } else if viewModel.isPreparing {
-                    ProgressView()
-                }
-                if let message = viewModel.errorMessage {
-                    Text(message).foregroundStyle(.red)
-                }
-            }
-            Section(L10n.prepSectionSensitive) {
-                if viewModel.session.regions.isEmpty {
-                    Text(L10n.prepNothingFound).foregroundStyle(.secondary)
-                }
-                ForEach(viewModel.session.regions) { region in
-                    Toggle(isOn: regionBinding(region.id)) {
-                        VStack(alignment: .leading) {
-                            Text(region.kind.title)
-                            Text(viewModel.fragment(for: region))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    if let bytes = viewModel.bodyBytes, viewModel.session.originalBytes > 0 {
+                        sizeSummary(bytes: bytes, original: viewModel.session.originalBytes)
+                    }
+                    if material.mode == .textOnly {
+                        Label("Изображение останется на телефоне", systemImage: "iphone")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        if material.text.count < 50 {
+                            Text("Текста мало. Без картинки смысл шутки может потеряться.")
+                                .font(.footnote).foregroundStyle(.orange)
                         }
                     }
                 }
-            }
-            Section {
-                EmptyView()
+                if let error = viewModel.errorMessage {
+                    Text(error).foregroundStyle(.red)
+                }
+            } header: {
+                Text("Что уйдёт с телефона")
             } footer: {
-                Text(L10n.prepPrivacyFooter)
+                Text("Данные обработает внешний ИИ-сервис. Проверьте текст и изображение перед отправкой.")
+            }
+
+            Section {
+                if let jpeg = viewModel.material?.jpeg {
+                    ComparisonView(original: viewModel.session.analysis.normalizedJPEG,
+                                   crop: viewModel.session.crop, result: jpeg)
+                        .id(viewModel.revision)
+                }
+                Button("Кадрировать и скрыть вручную", systemImage: "crop") { showImageEditor = true }
+            } footer: {
+                Text("Ручная маска скрывает в тексте всю затронутую строку.")
+            }
+
+            if let material = viewModel.material {
+                Section {
+                    if material.text.isEmpty {
+                        Text("Текста нет").foregroundStyle(.secondary)
+                    } else {
+                        Text(verbatim: material.text).font(.callout)
+                    }
+                    Button("Править текст", systemImage: "pencil") {
+                        text = material.text
+                        showTextEditor = true
+                    }
+                    if viewModel.editedText != nil {
+                        Button("Вернуть текст из OCR") { viewModel.editText(nil) }
+                    }
+                } header: {
+                    Text("Текст запроса")
+                } footer: {
+                    Text("Правка текста не меняет картинку. Чтобы убрать данные из обоих мест, используйте маску.")
+                }
+            }
+
+            Section("Найденные фрагменты") {
+                if viewModel.session.regions.isEmpty {
+                    Text("Ничего не найдено. Проверьте снимок вручную.").foregroundStyle(.secondary)
+                }
+                ForEach(viewModel.session.regions) { region in
+                    Toggle(isOn: binding(for: region)) {
+                        VStack(alignment: .leading) {
+                            Text(region.kind.title)
+                            Text(viewModel.fragment(for: region)).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .disabled(!region.box.intersects(viewModel.session.crop))
+                }
             }
         }
-        .navigationTitle(L10n.prepTitle)
+        .navigationTitle("Перед отправкой")
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button(L10n.cancel) { viewModel.cancel() }
+                Button("Отмена") { viewModel.cancel() }
             }
             ToolbarItem(placement: .confirmationAction) {
-                Button(L10n.send) { viewModel.send() }
-                    .disabled(viewModel.material == nil || viewModel.isPreparing)
+                Button("Отправить") { viewModel.send() }
+                    .disabled(viewModel.bodyBytes == nil || viewModel.isPreparing)
             }
         }
-        .task { await viewModel.refresh() }
+        .task(id: viewModel.revision) { await viewModel.refresh() }
+        .sheet(isPresented: $showImageEditor) {
+            ScreenshotEditor(session: viewModel.session) { update($0) }
+        }
+        .sheet(isPresented: $showTextEditor) {
+            NavigationStack {
+                TextEditor(text: $text).padding()
+                    .navigationTitle("Текст запроса")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Отмена") { showTextEditor = false }
+                        }
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Готово") {
+                                viewModel.editText(text)
+                                showTextEditor = false
+                            }
+                        }
+                    }
+            }
+        }
+        .alert("Заново собрать текст?", isPresented: Binding(
+            get: { pending != nil }, set: {
+                if !$0 {
+                    pending = nil
+                }
+            }
+        ), presenting: pending) { next in
+            Button("Пересобрать", role: .destructive) { viewModel.update(next) }
+            Button("Отмена", role: .cancel) {}
+        } message: { _ in
+            Text("Чтобы учесть новый кадр и маски, приложение сбросит ручные правки текста.")
+        }
     }
 
-    private func previewImage(from data: Data) -> Image? {
-        guard
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let cgImage = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
-            return nil
+    private func sizeSummary(bytes: Int, original: Int) -> some View {
+        let saving = 1 - Double(bytes) / Double(original)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("Исходный файл \(original.formatted()) Б · запрос \(bytes.formatted()) Б")
+                .font(.caption).foregroundStyle(.secondary)
+            if saving > 0 {
+                ProgressView(value: saving).tint(.green)
+                Text("Экономия \(saving.formatted(.percent.precision(.fractionLength(1))))")
+                    .font(.caption.bold()).foregroundStyle(.green)
+            }
         }
+    }
 
-        return Image(decorative: cgImage, scale: 1, orientation: .up)
+    private func update(_ next: ScreenshotSession) {
+        guard next != viewModel.session else { return }
+        if viewModel.editedText == nil {
+            viewModel.update(next)
+        } else {
+            pending = next
+        }
     }
 
     private var modeBinding: Binding<SendMode> {
-        Binding(
-            get: { viewModel.session.mode },
-            set: { viewModel.setMode($0) }
-        )
+        Binding(get: { viewModel.session.mode }, set: { mode in
+            var next = viewModel.session
+            next.mode = mode
+            viewModel.update(next)
+        })
     }
 
-    private func regionBinding(_ id: UUID) -> Binding<Bool> {
-        Binding(
-            get: { viewModel.session.regions.first(where: { $0.id == id })?.isEnabled ?? false },
-            set: { viewModel.setRegion(id, enabled: $0) }
-        )
+    private func binding(for region: RedactionRegion) -> Binding<Bool> {
+        Binding(get: { region.isEnabled }, set: { enabled in
+            var next = viewModel.session
+            guard let i = next.regions.firstIndex(where: { $0.id == region.id }) else { return }
+            next.regions[i].isEnabled = enabled
+            update(next)
+        })
+    }
+}
+
+private struct ComparisonView: View {
+    let before: CGImage?
+    let after: CGImage?
+    @State private var fraction = 1.0
+
+    init(original: Data, crop: NormalizedRect, result: Data) {
+        before = ScreenshotImage.decode(original, crop: crop)
+        after = ScreenshotImage.decode(result)
+    }
+
+    var body: some View {
+        if let after, let before {
+            VStack {
+                Image(decorative: after, scale: 1).resizable().scaledToFit()
+                    .overlay {
+                        GeometryReader { proxy in
+                            let x = proxy.size.width * fraction
+                            Image(decorative: before, scale: 1).resizable()
+                                .frame(width: proxy.size.width, height: proxy.size.height)
+                                .mask(alignment: .trailing) {
+                                    Rectangle().frame(width: max(0, proxy.size.width - x))
+                                }
+                            if fraction > 0, fraction < 1 {
+                                Rectangle().fill(.white).frame(width: 2).shadow(radius: 2).offset(x: x)
+                            }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .frame(maxWidth: .infinity, maxHeight: 345)
+                HStack {
+                    Text("До")
+                    Slider(value: $fraction, in: 0 ... 1).accessibilityLabel("Сравнить до и после")
+                    Text("После")
+                }.font(.caption)
+                if fraction < 1 {
+                    Button("Показать итоговый снимок") { fraction = 1 }
+                        .font(.footnote).buttonStyle(.borderless)
+                }
+            }
+        }
     }
 }

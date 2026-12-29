@@ -14,21 +14,26 @@ final class CompositionRoot {
         let supportedLanguages: [Language] = [.ru]
         let language = Language.system(supported: supportedLanguages, fallback: .ru)
 
-        let knowledge: any KnowledgeLookup = if let bundled = try? BundledKnowledgeBase(languages: supportedLanguages) {
+        let knowledge: any KnowledgeLookup = if let bundled = try? BundledKnowledgeBase(
+            languages: supportedLanguages,
+            matchThreshold: config.templateThreshold
+        ) {
             bundled
         } else {
             EmptyKnowledgeLookup()
         }
-        let historyRepository: any HistoryRepository = if let swiftData = try? SwiftDataHistoryRepository() {
+        let historyRepository: any HistoryRepository = if let swiftData =
+            try? SwiftDataHistoryRepository(fingerprintThreshold: config.historyThreshold)
+        {
             swiftData
         } else {
-            InMemoryHistoryRepository()
+            InMemoryHistoryRepository(fingerprintThreshold: config.historyThreshold)
         }
         let identity: any InstallIdentityProviding = UserDefaultsInstallIdentity()
         let detector: any SensitiveDetecting = CompositeSensitiveDetector(
             detectors: [RegexSensitiveDetector(), NameSensitiveDetector()]
         )
-        let imaging: any ImageProcessing = VisionImageProcessing()
+        let imaging: any ImageProcessing = VisionImageProcessing(config: config)
         let service: any ExplainService = HTTPExplainService(baseURL: AppConfig.serverURL)
 
         let explainPhrase = ExplainPhraseUseCase(
@@ -46,6 +51,7 @@ final class CompositionRoot {
         let manageHistory = ManageHistoryUseCase(history: historyRepository)
 
         analyze = AnalyzeViewModel(
+            manage: manageHistory,
             explainPhrase: explainPhrase,
             analyzeScreenshot: analyzeScreenshot,
             prepareScreenshot: prepareScreenshot,

@@ -13,6 +13,17 @@ public struct NormalizedRect: Sendable, Equatable {
         self.height = height
     }
 
+    /// Все рамки заданы в долях исходного кадра, начало координат слева сверху.
+    public static let full = NormalizedRect(x: 0, y: 0, width: 1, height: 1)
+
+    public func intersects(_ b: Self) -> Bool {
+        x < b.x + b.width && x + width > b.x && y < b.y + b.height && y + height > b.y
+    }
+
+    public func contains(_ b: Self) -> Bool {
+        x <= b.x && y <= b.y && x + width >= b.x + b.width && y + height >= b.y + b.height
+    }
+
     public var area: Double {
         width * height
     }
@@ -61,11 +72,13 @@ public struct RecognizedLine: Sendable, Equatable {
     public let text: String
     public let box: NormalizedRect
     public let words: [RecognizedWord]
+    public let confidence: Float
 
-    public init(text: String, box: NormalizedRect, words: [RecognizedWord]) {
+    public init(text: String, box: NormalizedRect, words: [RecognizedWord], confidence: Float = 1) {
         self.text = text
         self.box = box
         self.words = words
+        self.confidence = confidence
     }
 }
 
@@ -95,12 +108,17 @@ public struct Fingerprint: Sendable, Equatable {
 
 /// Результат локального анализа скриншота.
 public struct ImageAnalysis: Sendable, Equatable {
-    /// JPEG после поворота по ориентации, удаления метаданных и автокадрирования.
+    /// JPEG после поворота по ориентации, масштабирования и удаления исходных метаданных.
     public let normalizedJPEG: Data
     public let lines: [RecognizedLine]
     public let fingerprint: Fingerprint
 
-    public init(normalizedJPEG: Data, lines: [RecognizedLine], fingerprint: Fingerprint) {
+    public let suggestedCrop: NormalizedRect
+
+    public init(normalizedJPEG: Data, lines: [RecognizedLine], fingerprint: Fingerprint,
+                suggestedCrop: NormalizedRect = .full)
+    {
+        self.suggestedCrop = suggestedCrop
         self.normalizedJPEG = normalizedJPEG
         self.lines = lines
         self.fingerprint = fingerprint
@@ -172,14 +190,13 @@ public struct PreparedMaterial: Sendable, Equatable {
         self.jpeg = jpeg
         self.redactedCount = redactedCount
     }
-
-    public var payloadBytes: Int {
-        text.utf8.count + (jpeg?.count ?? 0)
-    }
 }
 
 /// Параметры конвейера.
 public struct PipelineConfig: Sendable, Equatable {
+    public var templateThreshold: Float = 0.26
+    public var historyThreshold: Float = 0.055
+    public var ocrMaxSide = 2048
     public var maxImageSide: Int
     public var jpegQuality: Double
     public var textOnlyMinCharacters: Int
@@ -189,8 +206,8 @@ public struct PipelineConfig: Sendable, Equatable {
     public init(
         maxImageSide: Int = 1024,
         jpegQuality: Double = 0.7,
-        textOnlyMinCharacters: Int = 15,
-        textOnlyMinCoverage: Double = 0.30,
+        textOnlyMinCharacters: Int = 90,
+        textOnlyMinCoverage: Double = 0.055,
         ocrLanguages: [String] = ["ru-RU", "en-US"]
     ) {
         self.maxImageSide = maxImageSide
@@ -206,5 +223,4 @@ public struct PipelineConfig: Sendable, Equatable {
 public enum ImageProcessingError: Error, Sendable, Equatable {
     case unreadableImage
     case processingFailed
-    case notImplemented
 }

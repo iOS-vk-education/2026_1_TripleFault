@@ -12,6 +12,10 @@ public struct ManageHistoryUseCase: Sendable {
         try await history.entries().sorted { $0.createdAt > $1.createdAt }
     }
 
+    public func entry(id: UUID) async throws -> HistoryEntry? {
+        try await history.entry(id: id)
+    }
+
     public func delete(id: UUID) async throws {
         try await history.delete(id: id)
     }

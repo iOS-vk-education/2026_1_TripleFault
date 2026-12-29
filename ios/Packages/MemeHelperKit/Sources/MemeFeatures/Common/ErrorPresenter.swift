@@ -76,12 +76,6 @@ enum ErrorPresenter {
                     defaultValue: "Couldn't process the image.",
                     bundle: .module
                 )
-            case .notImplemented:
-                return String(
-                    localized: "error.image.not_implemented",
-                    defaultValue: "Image processing is not connected yet.",
-                    bundle: .module
-                )
             }
         }
         return String(

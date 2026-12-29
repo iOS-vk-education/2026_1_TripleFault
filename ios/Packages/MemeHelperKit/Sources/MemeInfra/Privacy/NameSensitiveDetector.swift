@@ -13,7 +13,15 @@ public struct NameSensitiveDetector: SensitiveDetecting {
     {
         self.minimumWordLength = minimumWordLength
         self.requiresCapitalization = requiresCapitalization
-        self.excludedWords = Set(excludedWords.map { TextNormalizer.normalize($0) })
+        let calendarAndUI: Set = [
+            "mon", "tue", "wed", "thu", "fri", "sat", "sun", "monday", "tuesday",
+            "wednesday", "thursday", "friday", "saturday", "sunday", "am", "pm",
+            "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+            "january", "february", "march", "april", "june", "july", "august", "september",
+            "october", "november", "december", "read", "seen", "today", "yesterday",
+            "imessage", "message", "me", "сегодня", "вчера", "прочитано", "доставлено",
+        ]
+        self.excludedWords = calendarAndUI.union(excludedWords.map { TextNormalizer.normalize($0) })
     }
 
     public static func supportsNameRecognition(for language: NLLanguage) -> Bool {
@@ -55,16 +63,12 @@ public struct NameSensitiveDetector: SensitiveDetecting {
         let words = fragment.split(whereSeparator: { $0.isWhitespace })
         guard !words.isEmpty else { return false }
 
-        let hasSuitableWord = words.contains { word in
-            guard word.count >= minimumWordLength, !word.contains(where: \.isNumber) else { return false }
+        return words.contains { word in
+            guard !excludedWords.contains(TextNormalizer.normalize(String(word))), word.count >= minimumWordLength,
+                  !word.contains(where: \.isNumber) else { return false }
 
             return !requiresCapitalization || word.first?.isUppercase == true
         }
-        guard hasSuitableWord else { return false }
-
-        let allExcluded = words.allSatisfy { excludedWords.contains(TextNormalizer.normalize(String($0))) }
-
-        return !allExcluded
     }
 
     private static func span(of range: Range<String.Index>, in text: String) -> TextSpan {

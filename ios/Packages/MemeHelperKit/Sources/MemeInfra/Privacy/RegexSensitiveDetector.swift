@@ -62,6 +62,13 @@ public struct RegexSensitiveDetector: SensitiveDetecting {
             guard let swiftRange = Range(match.range, in: text) else { continue }
             found.append(SensitiveMatch(kind: .handle, span: Self.span(of: swiftRange, in: text)))
         }
+        // В заголовке чата @ часто рисуется отдельной иконкой.
+        if found.isEmpty, let range = text.range(
+            of: #"^\s*[\p{L}\p{N}]{2,}(?:_[\p{L}\p{N}]+)+(?=\s*(?:$|\d{1,2}[/.:]))"#,
+            options: .regularExpression
+        ) {
+            found.append(SensitiveMatch(kind: .handle, span: Self.span(of: range, in: text)))
+        }
         return found
     }
 
