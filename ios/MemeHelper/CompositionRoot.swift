@@ -26,7 +26,7 @@ final class CompositionRoot {
         }
         let identity: any InstallIdentityProviding = UserDefaultsInstallIdentity()
         let detector: any SensitiveDetecting = CompositeSensitiveDetector(
-            detectors: [RegexSensitiveDetector()] // TODO: добавить детектор имён (NLTagger)
+            detectors: [RegexSensitiveDetector(), NameSensitiveDetector()]
         )
         let imaging: any ImageProcessing = VisionImageProcessing()
         let service: any ExplainService = HTTPExplainService(baseURL: AppConfig.serverURL)
